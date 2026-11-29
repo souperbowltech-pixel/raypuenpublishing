@@ -7,7 +7,7 @@ export const NC_PORTALS = [
   { slug: "video-2", title: "The Secret Tools", label: "Sectional Lesson 2", kind: "video", youtubeId: "pSd3ZForw2U" },
   { slug: "video-3", title: "The Royal Challenge", label: "Sectional Lesson 3", kind: "video", youtubeId: "1g63wcScFn8" },
   { slug: "video-4", title: "The Valley Overthrow", label: "Sectional Lesson 4", kind: "video", youtubeId: "ho6rJ1x4fOI" },
-  { slug: "bring-two-friends", title: "Bring Two Friends!", label: "Bring Two Friends", kind: "invite", youtubeId: null },
+  { slug: "bring-two-friends", title: "Bring Two Friends!", label: "Bring Two Friends", kind: "invite", youtubeId: "-6FTj0heVjU" },
   { slug: "join", title: "Join the Secret Scout Club", label: "Family Registration", kind: "join", youtubeId: null },
 ] as const;
 
