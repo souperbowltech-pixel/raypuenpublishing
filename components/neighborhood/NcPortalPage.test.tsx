@@ -28,11 +28,12 @@ describe("NC printed destinations", () => {
     }
   });
 
-  it("shares the NC welcome page without inventing an invitation film or reward", () => {
+  it("plays Ray's Video 5 on Bring Two Friends and still shares the welcome address, without a reward", () => {
     const html = renderToStaticMarkup(page.default({ params: { slug: "bring-two-friends" } }));
+    expect(html.match(/<iframe[^>]*>/)?.[0]).toContain("https://www.youtube-nocookie.com/embed/-6FTj0heVjU?");
+    expect(html).toContain('href="https://www.youtube.com/watch?v=-6FTj0heVjU"');
     expect(html).toContain("invite two families");
     expect(html).toMatch(/href="\/nc\/welcome"[^>]*>puenpublishing\.com\/nc\/welcome<\/a>/);
-    expect(html).not.toContain("<iframe");
     expect(html).not.toContain("100% FREE");
   });
 

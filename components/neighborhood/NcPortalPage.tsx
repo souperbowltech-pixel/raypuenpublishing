@@ -16,12 +16,8 @@ export function NcPortalPage({ portal }: { portal: NcPortal }) {
             allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         </div>
         <p className="mt-4 text-base text-ink-soft">Having trouble with the player? <a href={`https://www.youtube.com/watch?v=${portal.youtubeId}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open this video on YouTube</a>.</p>
-      </> : portal.kind === "invite" ? <div className="mt-6 rounded-2xl border border-ink/15 bg-white p-6 sm:p-8">
-        <p className="text-lg leading-relaxed text-ink-soft">Adventures are more fun with friends. As a parent or adult caregiver, invite two families to meet Sunny and the Neighborhood friends.</p>
-        <p className="mt-4 text-base text-ink-soft">Share this address with them:</p>
-        <a href="/nc/welcome" className="mt-2 inline-flex min-h-11 items-center break-all text-lg font-semibold text-clay underline underline-offset-4">puenpublishing.com/nc/welcome</a>
-        <p className="mt-4 text-base leading-relaxed text-ink-soft">Watch the Welcome Video together, then explore the free coloring activities below.</p>
-      </div> : <div className="mt-6 rounded-2xl border border-ink/15 bg-white p-6 sm:p-8">
+        {portal.kind === "invite" && <InviteBox />}
+      </> : portal.kind === "invite" ? <InviteBox /> : <div className="mt-6 rounded-2xl border border-ink/15 bg-white p-6 sm:p-8">
         <h2 className="font-display text-2xl font-bold text-ink">Start your family&apos;s Neighborhood adventure</h2>
         <p className="mt-4 text-lg leading-relaxed text-ink-soft">Parents and adult caregivers can meet the characters and request the free seven-page Starter Kit.</p>
         <p className="mt-4 text-base leading-relaxed text-ink-soft">Club registration and referral rewards are not open yet. Requesting the kit does not create a club account or unlock a free book.</p>
@@ -39,4 +35,14 @@ export function NcPortalPage({ portal }: { portal: NcPortal }) {
       </nav>
     </div>
   </main><SiteFooter /></>;
+}
+
+/** Ask the parent to pass the welcome address on to two families. No reward is promised. */
+function InviteBox() {
+  return <div className="mt-6 rounded-2xl border border-ink/15 bg-white p-6 sm:p-8">
+    <p className="text-lg leading-relaxed text-ink-soft">Adventures are more fun with friends. As a parent or adult caregiver, invite two families to meet Sunny and the Neighborhood friends.</p>
+    <p className="mt-4 text-base text-ink-soft">Share this address with them:</p>
+    <a href="/nc/welcome" className="mt-2 inline-flex min-h-11 items-center break-all text-lg font-semibold text-clay underline underline-offset-4">puenpublishing.com/nc/welcome</a>
+    <p className="mt-4 text-base leading-relaxed text-ink-soft">Watch the Welcome Video together, then explore the free coloring activities below.</p>
+  </div>;
 }

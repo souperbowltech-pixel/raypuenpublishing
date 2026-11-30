@@ -29,7 +29,7 @@ def main():
                 response = page.goto(args.base_url + "/nc/" + slug, wait_until="load", timeout=60000)
                 assert response.status == 200, (slug, response.status)
                 expect(page.get_by_role("heading", level=1)).to_be_visible()
-                is_video = slug not in ["bring-two-friends", "join"]
+                is_video = slug != "join"
                 assert page.locator("iframe").count() == int(is_video)
                 result = {"slug": slug, "status": response.status, "result": "passed"}
                 if is_video and not args.layout_only:

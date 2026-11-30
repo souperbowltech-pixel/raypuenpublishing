@@ -27,7 +27,7 @@ def main():
                 response = page.goto(args.base_url + "/nc/" + slug, wait_until="load", timeout=60000)
                 assert response.status == 200, (slug, response.status)
                 expect(page.locator("main h1")).to_have_count(1)
-                if slug.startswith("video-") or slug == "welcome":
+                if slug != "join":
                     expect(page.get_by_role("link", name="Open this video on YouTube")).to_be_visible()
                 if slug == "join":
                     expect(page.get_by_text("Club registration and referral rewards are not open yet.", exact=False)).to_be_visible()

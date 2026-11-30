@@ -4,6 +4,12 @@ _This file is maintained by the quality-kit rules in `CLAUDE.md` (section 9). Fo
 prioritized task list (P0-P3) and acceptance tests, see the live tracker linked from
 `NEXT_SESSION_HANDOFF.md` in the parent folder — update that tracker too, not just this file._
 
+## NC Video 5 on Bring Two Friends (2026-11-29)
+
+- Ray's Video 5 (YouTube -6FTj0heVjU, owner Ray Puen, embeddable per oEmbed) now plays on `/nc/bring-two-friends`, the page the book's page 44 QR code opens. The invite box (share puenpublishing.com/nc/welcome, no reward) stays below the video, pulled into `InviteBox` in `components/neighborhood/NcPortalPage.tsx`.
+- Test in `NcPortalPage.test.tsx` now expects the player, the YouTube fallback link and the invite text, and still forbids "100% FREE". `scripts/verify-nc-portals.py` and `verify-nc-geometry.py` treat every page except /nc/join as a video page.
+- Checks: `npx vitest run` 111 files, 1,302 tests pass; `npx tsc --noEmit` clean; eslint clean on the changed files. Browser (puen-dev): player loads -6FTj0heVjU, invite text present, no console errors; at 375 px no horizontal overflow, player 343 x 200.
+
 ## NC club page kit page count (2026-11-27)
 
 - `/nc/join` (the Family Registration QR in the NC book) said "free six-page Starter Kit"; the kit has been seven pages since the badge sheet was added. Text now says seven-page, with a regression test in `components/neighborhood/NcPortalPage.test.tsx`.
