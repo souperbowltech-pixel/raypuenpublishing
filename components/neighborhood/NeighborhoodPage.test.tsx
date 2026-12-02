@@ -49,11 +49,25 @@ describe("/neighborhood", () => {
     expect(og.images[0].url).toBe("/neighborhood/og.jpg");
   });
 
-  it("sells this book from its own order box, which the hero button jumps to", () => {
+  it("takes reservations in its own order box while payments are in test mode", () => {
+    // No live Stripe key in tests, so the page is in test mode: parents reserve, nobody is charged.
     expect(html).toContain('href="#order"');
     expect(html).toContain('id="order"');
-    expect(html).toContain('id="order-qty"');
+    expect(html).toContain('id="order-email"');
+    expect(html).toContain("Reserve my copy");
+    expect(html).not.toContain('id="order-qty"');
     expect(html).toContain(formatCurrency(PRINTED_BOOKS["neighborhood-book-1"].unitAmountCents / 100));
+  });
+
+  it("sells this book from the same box once the live Stripe key is in place", () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_example");
+    try {
+      const live = renderToStaticMarkup(<page.default />);
+      expect(live).toContain('id="order-qty"');
+      expect(live).not.toContain("Reserve my copy");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("sells The Neighborhood Chronicles from that box, never Geezy Goober", () => {

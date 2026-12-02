@@ -6,6 +6,8 @@ import { formatAddress } from "@/lib/notifications";
 import { listSchoolRequests, SCHOOL_REQUESTS_PAGE_SIZE } from "@/lib/school-request-store";
 import { parsePageCursor } from "@/lib/page-cursor";
 import { SchoolRequestsList } from "@/components/admin/SchoolRequestsList";
+import { listReservations, RESERVATIONS_PAGE_SIZE } from "@/lib/reservation-store";
+import { ReservationsList } from "@/components/admin/ReservationsList";
 import { listGrants } from "@/lib/library-store";
 import { LibraryCodes } from "@/components/admin/LibraryCodes";
 import { AdminGate, AdminShell, StatCard } from "@/components/admin/AdminShell";
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: { error?: string; before?: string; lbefore?: string };
+  searchParams: { error?: string; before?: string; lbefore?: string; rbefore?: string };
 }) {
   if (!adminConfigured()) {
     return (
@@ -79,10 +81,12 @@ export default async function AdminPage({
 
   const before = typeof searchParams.before === "string" ? searchParams.before : undefined;
   const codesBefore = typeof searchParams.lbefore === "string" ? searchParams.lbefore : undefined;
-  const [claims, requests, grants] = await Promise.all([
+  const reservationsBefore = typeof searchParams.rbefore === "string" ? searchParams.rbefore : undefined;
+  const [claims, requests, grants, reservations] = await Promise.all([
     listPendingGuideClaims(),
     listSchoolRequests(before),
     listGrants(codesBefore),
+    listReservations(reservationsBefore),
   ]);
 
   return (
@@ -94,6 +98,7 @@ export default async function AdminPage({
         <StatCard label="Character vote campaign" value="Open results" href="/admin/campaign" />
         <StatCard label="Guides waiting" value={claims.length} href="#guides" alert={claims.length > 0} />
         <StatCard label="School requests" value={requests === null ? "?" : parsePageCursor(before) !== null ? "Older page" : requests.length === SCHOOL_REQUESTS_PAGE_SIZE ? `${requests.length}+` : requests.length} href="#school-requests" />
+        <StatCard label="Book reservations" value={reservations === null ? "?" : parsePageCursor(reservationsBefore) !== null ? "Older page" : reservations.length === RESERVATIONS_PAGE_SIZE ? `${reservations.length}+` : reservations.length} href="#reservations" />
         <StatCard label="Review codes" value="Manage" href="#library-codes" />
       </div>
 
@@ -139,6 +144,8 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+
+      <ReservationsList rows={reservations} paged={parsePageCursor(reservationsBefore) !== null} />
 
       <SchoolRequestsList rows={requests} paged={parsePageCursor(before) !== null} />
 

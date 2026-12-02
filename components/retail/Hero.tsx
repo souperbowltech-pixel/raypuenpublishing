@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { book1 } from "@/lib/book";
 import { BuyBox } from "./BuyBox";
+import { ReserveBox } from "./ReserveBox";
 import { isStripeTestMode } from "@/lib/stripe";
 import { HeroTitle } from "@/components/motion/HeroTitle";
 import { CoverParallax } from "@/components/motion/CoverParallax";
@@ -39,7 +40,8 @@ export function Hero() {
           </div>
 
           <div className="mt-8 max-w-sm">
-            <BuyBox testMode={isStripeTestMode()} />
+            {/* Parents cannot pay while Stripe is in test mode, so they reserve instead. */}
+            {isStripeTestMode() ? <ReserveBox /> : <BuyBox testMode={false} />}
           </div>
         </div>
 

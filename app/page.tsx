@@ -1,4 +1,5 @@
 import { SiteHeader } from "@/components/retail/SiteHeader";
+import { isStripeTestMode } from "@/lib/stripe";
 import { SiteFooter } from "@/components/retail/SiteFooter";
 import { Hero } from "@/components/retail/Hero";
 import { IllustrationGallery } from "@/components/retail/IllustrationGallery";
@@ -10,7 +11,7 @@ import { BOOK1_VIRTUE_BADGES, VirtueMarquee } from "@/components/motion/VirtueMa
 export default function RetailLandingPage() {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader reserve={isStripeTestMode()} />
       <main>
         <Hero />
         <VirtueMarquee badges={BOOK1_VIRTUE_BADGES} world />
