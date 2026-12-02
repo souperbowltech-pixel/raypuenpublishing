@@ -10,6 +10,7 @@ import {
 } from "@/lib/neighborhood";
 import { SchoolRequestForm } from "@/components/neighborhood/SchoolRequestForm";
 import { BuyBox } from "@/components/retail/BuyBox";
+import { ReserveBox } from "@/components/retail/ReserveBox";
 import { isStripeTestMode } from "@/lib/stripe";
 
 const TITLE = "The Neighborhood Chronicles: Sample Kit";
@@ -181,7 +182,11 @@ export default function NeighborhoodPage() {
               The Neighborhood Chronicles, Book 1: David and Goliath, printed and sent to your home.
             </p>
             <div className="mt-6">
-              <BuyBox book="neighborhood-book-1" id="order" testMode={isStripeTestMode()} />
+              {isStripeTestMode() ? (
+                <ReserveBox book="neighborhood-book-1" id="order" />
+              ) : (
+                <BuyBox book="neighborhood-book-1" id="order" testMode={false} />
+              )}
             </div>
           </div>
         </section>

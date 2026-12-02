@@ -215,6 +215,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           // The library and the shared rate limit: without these checks a migration
           // that never ran would leave health green.
           "libraryGrantsTable", "rateLimitsTable", "orderNoticeColumn",
+          // Book reservations while payments are in test mode.
+          "reservationsTable",
         ].sort()
       );
     });

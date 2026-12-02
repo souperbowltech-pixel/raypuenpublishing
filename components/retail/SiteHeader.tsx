@@ -7,8 +7,13 @@ import { siteMeta } from "@/lib/book";
  *
  * The section links start with "/" because the header is also shown on
  * /certificate and /guide, where a bare "#buy" points at nothing.
+ *
+ * `reserve` comes from a server page (isStripeTestMode): while payments are in
+ * test mode the home page shows the reserve form, so the button says so. Client
+ * pages cannot read the Stripe key, so they keep "Buy Now", which still lands on
+ * that form.
  */
-export function SiteHeader() {
+export function SiteHeader({ reserve = false }: { reserve?: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/85 backdrop-blur">
       <div className="container-page flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
@@ -28,7 +33,7 @@ export function SiteHeader() {
             Details
           </a>
           <a href="/#buy" className="btn-primary min-h-11 !px-5 !py-2 text-sm">
-            Buy Now
+            {reserve ? "Reserve Now" : "Buy Now"}
           </a>
         </nav>
       </div>
