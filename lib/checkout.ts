@@ -60,7 +60,7 @@ export const PRINTED_BOOKS: Record<PrintedBookKey, PrintedBook> = {
     key: "neighborhood-book-1",
     sku: NC_BOOK_1_SKU,
     title: "The Neighborhood Chronicles, Book 1: David and Goliath",
-    description: "A Bible-based character curriculum for children ages 3 to 7.",
+    description: "A 48-page coloring book with 25 character developing entries, for children ages 3 to 7.",
     unitAmountCents: Math.round(RETAIL_PRICE * 100),
     pagePath: "/neighborhood",
     returnPath: "/neighborhood#order",

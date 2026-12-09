@@ -148,7 +148,7 @@ describe("POST /api/checkout/retail, which book", () => {
     await POST(buildRequest({ book: "neighborhood-book-1" }));
     const product = sessionArgs().line_items[0].price_data.product_data;
     expect(product.metadata.sku).toBe("PUEN-NC-001");
-    expect(product.description).toBe("A Bible-based character curriculum for children ages 3 to 7.");
+    expect(product.description).toBe("A 48-page coloring book with 25 character developing entries, for children ages 3 to 7.");
   });
 
   it("accepts Geezy named outright, and still checks the quantity for NC", async () => {

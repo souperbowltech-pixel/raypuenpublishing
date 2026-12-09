@@ -8,6 +8,7 @@ import {
   neighborhoodEmbedUrl,
   pageImage,
 } from "@/lib/neighborhood";
+import { NC_STICKER_SHEET_PATH } from "@/lib/nc-stickers";
 import { SchoolRequestForm } from "@/components/neighborhood/SchoolRequestForm";
 import { BuyBox } from "@/components/retail/BuyBox";
 import { ReserveBox } from "@/components/retail/ReserveBox";
@@ -61,9 +62,10 @@ export default function NeighborhoodPage() {
               at a time.
             </p>
             <p className="mt-4 leading-relaxed text-ink-soft">
-              Each book covers 25 character traits. Every coloring page has a matching sticker badge, a Parent&apos;s
-              Guide entry with a parable and a Scripture verse, and four sing-speak videos guide children through the
-              story.
+              Book 1 is a 48-page coloring book with 25 character developing entries. Each entry has a matching{" "}
+              <a href={NC_STICKER_SHEET_PATH} download className="underline underline-offset-4">sticker badge to print and cut out (PDF)</a>{" "}
+              and a Parent&apos;s Guide entry with a parable and a Scripture verse. Sing-speak videos guide children
+              through the story.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="#order" className="btn-primary">Order a copy</a>

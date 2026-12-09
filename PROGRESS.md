@@ -4,6 +4,15 @@ _This file is maintained by the quality-kit rules in `CLAUDE.md` (section 9). Fo
 prioritized task list (P0-P3) and acceptance tests, see the live tracker linked from
 `NEXT_SESSION_HANDOFF.md` in the parent folder — update that tracker too, not just this file._
 
+## NC Book 1 sticker sheet download (2026-12-09)
+
+- Ray (8 Dec): no locks; the colour stickers are one page the parent downloads and cuts out. `public/neighborhood/nc-book1-stickers.pdf` is one US Letter page with the 25 badges Ray sent on 26 Nov (`public/neighborhood/stickers/01.jpg` to `25.jpg`, JPEG q90 from his PNGs), dashed cut guides, captions "N. Badge name" and the instruction to cut the badge whose number is printed at the top of the coloring page (each NC coloring page is headed "2: PURPOSE" and so on). Static file, no server work per download.
+- Sources: `lib/nc-stickers.json` (title, instructions, names) and the JPEGs. Rebuild with `npm run build:nc-stickers`; a test fails if the committed PDF differs from a fresh build (fixed PDF dates make it byte stable). The script refuses unknown flags, flags without a value, a count other than 25, duplicate or non-plain names, captions wider than their cell, and missing or broken badge files, and writes nothing when it refuses.
+- Download offered on every `/nc/[slug]` page ("Your 25 sticker badges", with "PDF, 1.8 MB") and linked from `/neighborhood`. Keep `NC_STICKER_SHEET_PATH` stable once it is printed in a book or QR code.
+- Wording (Ray, 8 Dec): "48-page coloring book with 25 character developing entries" on `/neighborhood` and on the NC Stripe line item; the retail route test now expects it.
+- qa-reviewer: no critical. Fixed: instruction tied to the number at the top of the page (page and entry numbers differ), US spelling "color", argument checks, size label, 4 pt to 16 pt gap between cut circles, more tests (badge order against the sample kit, dash guides, refusals, /neighborhood link). Not changed: the sheet also shows on `/nc/welcome` for families without the book (Ray wants no locks); Ray's wording kept without a hyphen.
+- Checks: `npx tsc --noEmit` clean, eslint clean on changed files, full `npx vitest run` (see commit). Browser (puen-dev): /nc/video-2 and /neighborhood at desktop and 375 px, PDF served 200 application/pdf, button 52 px, no overflow, no console errors.
+
 ## Reserve your copy, while payments are in test mode (2026-12-02)
 
 - Ray approved this on 1 Dec. While `isStripeTestMode()` is true, the Geezy hero (`components/retail/Hero.tsx`) and the NC order box (`app/neighborhood/page.tsx`) show `components/retail/ReserveBox.tsx` (name, email, copies 1 to 10, hidden honeypot) in place of the buy box. The home header button says "Reserve Now" (`SiteHeader` `reserve` prop, passed only by the server page `app/page.tsx`; client pages cannot read the key and keep "Buy Now", which lands on the same form). With a live key the buy boxes come back by themselves after a redeploy.

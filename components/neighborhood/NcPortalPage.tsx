@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/retail/SiteHeader";
 import { SiteFooter } from "@/components/retail/SiteFooter";
 import { NC_PORTALS, ncPortalEmbed, ncPortalPath, type NcPortal } from "@/lib/nc-portals";
+import { NC_STICKER_BADGES, NC_STICKER_SHEET_PATH, NC_STICKER_SHEET_SIZE } from "@/lib/nc-stickers";
 
 export function NcPortalPage({ portal }: { portal: NcPortal }) {
   const embed = ncPortalEmbed(portal);
@@ -27,6 +28,12 @@ export function NcPortalPage({ portal }: { portal: NcPortal }) {
         <p className="mt-3 text-base leading-relaxed text-ink-soft">Choose a character and request three coloring pages with three matching Parent&apos;s Guide pages and badges.</p>
         <Link href="/welcome#vote" className="btn-primary mt-5 inline-flex min-h-12">Request the Free Starter Kit</Link>
         <Link href="/neighborhood" className="mt-4 flex min-h-11 items-center text-ink-soft underline underline-offset-4">Browse the book and sample activities</Link>
+      </section>
+      <section className="mt-8 rounded-2xl border border-ink/15 bg-white p-6 sm:p-8" aria-labelledby="nc-stickers-title">
+        <h2 id="nc-stickers-title" className="font-display text-2xl font-bold text-ink">Your {NC_STICKER_BADGES.length} sticker badges</h2>
+        <p className="mt-3 text-base leading-relaxed text-ink-soft">Print the sticker page in color. When your child finishes a coloring page, cut out the badge with the number shown at the top of that page and award it.</p>
+        <a href={NC_STICKER_SHEET_PATH} download aria-describedby="nc-stickers-size" className="btn-secondary mt-5 inline-flex min-h-12">Download the Sticker Page</a>
+        <p id="nc-stickers-size" className="mt-2 text-sm text-ink-soft">PDF, {NC_STICKER_SHEET_SIZE}</p>
       </section>
       <nav aria-label="Neighborhood book pages" className="mt-8 border-t border-ink/15 pt-6">
         <h2 className="font-semibold text-ink">More from your book</h2>
