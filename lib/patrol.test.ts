@@ -8,11 +8,11 @@ import {
   reviewGuideApproval,
   generateGiftCodes,
 } from "./patrol-store";
-import { PARENTS_GUIDE_DIGITAL_PRICE, PATROL_BUNDLE_PRICE } from "./pricing";
+import { PARENTS_GUIDE_BOOK2_PRICE, PATROL_BUNDLE_PRICE } from "./pricing";
 
 describe("Parent's Guide & Patrol Funnel (t12, t13, t14, t15)", () => {
   it("verifies pricing constants for Parent Guide and Patrol", () => {
-    expect(PARENTS_GUIDE_DIGITAL_PRICE).toBe(29.97);
+    expect(PARENTS_GUIDE_BOOK2_PRICE).toBe(19.95);
     expect(PATROL_BUNDLE_PRICE).toBe(10.0);
   });
 
