@@ -217,6 +217,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           "libraryGrantsTable", "rateLimitsTable", "orderNoticeColumn",
           // Book reservations while payments are in test mode.
           "reservationsTable",
+          // The "ordering is open" outbox.
+          "orderingNoticesTable",
         ].sort()
       );
     });

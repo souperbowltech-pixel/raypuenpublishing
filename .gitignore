@@ -46,3 +46,6 @@ sourceoftruth*
 # Local tooling and client-file analysis. Large, derived, and not part of the product.
 /.video-tools/
 /analysis/
+
+# Python bytecode from the helper scripts
+__pycache__/

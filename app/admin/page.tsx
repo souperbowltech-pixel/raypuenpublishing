@@ -8,6 +8,10 @@ import { parsePageCursor } from "@/lib/page-cursor";
 import { SchoolRequestsList } from "@/components/admin/SchoolRequestsList";
 import { listReservations, RESERVATIONS_PAGE_SIZE } from "@/lib/reservation-store";
 import { ReservationsList } from "@/components/admin/ReservationsList";
+import { OrderingNotices } from "@/components/admin/OrderingNotices";
+import { orderingNoticeProblems, orderingNoticeSummary } from "@/lib/ordering-notice-store";
+import { orderingNoticeText } from "@/lib/ordering-notice";
+import { isStripeTestMode } from "@/lib/stripe";
 import { listGrants } from "@/lib/library-store";
 import { LibraryCodes } from "@/components/admin/LibraryCodes";
 import { AdminGate, AdminShell, StatCard } from "@/components/admin/AdminShell";
@@ -82,11 +86,13 @@ export default async function AdminPage({
   const before = typeof searchParams.before === "string" ? searchParams.before : undefined;
   const codesBefore = typeof searchParams.lbefore === "string" ? searchParams.lbefore : undefined;
   const reservationsBefore = typeof searchParams.rbefore === "string" ? searchParams.rbefore : undefined;
-  const [claims, requests, grants, reservations] = await Promise.all([
+  const [claims, requests, grants, reservations, notices, noticeProblems] = await Promise.all([
     listPendingGuideClaims(),
     listSchoolRequests(before),
     listGrants(codesBefore),
     listReservations(reservationsBefore),
+    orderingNoticeSummary(),
+    orderingNoticeProblems(),
   ]);
 
   return (
@@ -146,6 +152,13 @@ export default async function AdminPage({
       </section>
 
       <ReservationsList rows={reservations} paged={parsePageCursor(reservationsBefore) !== null} />
+
+      <OrderingNotices
+        testMode={isStripeTestMode()}
+        initial={notices}
+        problems={noticeProblems}
+        preview={orderingNoticeText({ firstName: "Jane", books: { "neighborhood-book-1": 1 } })}
+      />
 
       <SchoolRequestsList rows={requests} paged={parsePageCursor(before) !== null} />
 
