@@ -314,6 +314,6 @@ describe("libraryCodeRows", () => {
   });
 
   it("offers every book in the library", () => {
-    expect(libraryBookOptions().map((b) => b.slug)).toEqual(["geezy-book-1", "neighborhood-book-1", "parents-guide"]);
+    expect(libraryBookOptions().map((b) => b.slug)).toEqual(["geezy-book-1", "neighborhood-book-1", "neighborhood-book-1-guide", "neighborhood-book-2-guide", "geezy-book-1-guide"]);
   });
 });

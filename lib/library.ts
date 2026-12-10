@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { PARENT_GUIDES } from "@/lib/guides";
 
 /**
  * The private library: books kept off every public page, opened only with a
@@ -36,17 +37,21 @@ export const LIBRARY_BOOKS: readonly LibraryBook[] = [
     masterPath: "masters/neighborhood-book-1.pdf",
     fileName: "The Neighborhood Chronicles - Book 1.pdf",
   },
-  {
-    slug: "parents-guide",
-    title: "The Parent's Guide",
-    masterPath: "masters/parents-guide.pdf",
-    // No apostrophe: storage encodes the download name twice, and it would arrive as %27.
-    fileName: "The Parents Guide.pdf",
-  },
+  // One Parent's Guide per book. No apostrophe in the file names: storage
+  // encodes the download name twice, and it would arrive as %27.
+  ...PARENT_GUIDES.map(({ slug, title, fileName }) => ({ slug, title, masterPath: `masters/${slug}.pdf`, fileName })),
 ];
 
+/**
+ * Slugs from before the Guide was split per book. Grants already issued keep
+ * their old slug in the database, so each still resolves to the right Guide.
+ */
+const LEGACY_SLUGS: Readonly<Record<string, string>> = { "parents-guide": "geezy-book-1-guide" };
+
 export function findBook(slug: unknown): LibraryBook | null {
-  return LIBRARY_BOOKS.find((book) => book.slug === slug) ?? null;
+  if (typeof slug !== "string") return null;
+  const current = Object.prototype.hasOwnProperty.call(LEGACY_SLUGS, slug) ? LEGACY_SLUGS[slug] : slug;
+  return LIBRARY_BOOKS.find((book) => book.slug === current) ?? null;
 }
 
 /** A review code lasts 60 days, the time Ray asked for. */
