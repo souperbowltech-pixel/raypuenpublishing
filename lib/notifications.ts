@@ -62,6 +62,44 @@ export async function sendPatrolReceipt({ to, token, giftCodes }: PatrolReceipt)
   });
 }
 
+export interface GuideCode {
+  to: string;
+  guideTitle: string;
+  /** The code in its display form, ABCD-2345-WXYZ. */
+  code: string;
+  /** Changes with every new code, so a retried send of an old one is never mistaken for this one. */
+  idempotencyKey: string;
+  /** False when the buyer's name could not be printed and the copy says "Puen Publishing Family". */
+  namePrinted: boolean;
+  /** An earlier email for this order may hold a code that no longer works. */
+  replacesEarlier: boolean;
+}
+
+/** A paid Parent's Guide: the library code, and where to type it. */
+export async function sendGuideCode({ to, guideTitle, code, idempotencyKey, namePrinted, replacesEarlier }: GuideCode): Promise<EmailResult> {
+  const text = [
+    "Thank you for your order.",
+    "",
+    guideTitle,
+    "",
+    `Your library code: ${code}`,
+    ...(replacesEarlier ? ["This code replaces any earlier code we sent for this order."] : []),
+    "",
+    "To download your Guide, open this page and type the code:",
+    `${getSiteOrigin()}/library`,
+    "",
+    namePrinted
+      ? "Your copy carries your name on its inside pages. The code works for a year,"
+      : "Your copy is marked for family use on its inside pages. The code works for a year,",
+    "so you can download the Guide again on another device. It is for your family",
+    "only, so please keep it to yourself.",
+    "",
+    publisherBrand.fullCredit,
+  ].join("\n");
+
+  return sendEmail({ to, subject: "Your Parent's Guide: your library code", text, idempotencyKey });
+}
+
 export interface GuideApprovalRequest {
   patrolLeaderEmail: string;
   recipientName: string;

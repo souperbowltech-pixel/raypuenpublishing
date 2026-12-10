@@ -18,7 +18,7 @@ let answers: Answer[] = [];
 function builder() {
   const query: Query = { calls: [] };
   const chain: Record<string, unknown> = {};
-  for (const method of ["from", "insert", "update", "select", "eq", "is", "not", "lt", "in", "limit", "order", "or", "single", "maybeSingle"]) {
+  for (const method of ["from", "insert", "update", "delete", "select", "eq", "is", "not", "lt", "in", "limit", "order", "or", "single", "maybeSingle"]) {
     chain[method] = (...args: unknown[]) => {
       if (method === "from") queries.push(query);
       query.calls.push([method, args]);
@@ -159,6 +159,12 @@ describe("createGrant", () => {
     expect(result).toEqual({ ok: false, reason: "duplicate" });
   });
 
+  it("stores a code made under the old single-Guide slug as the Geezy Book 1 Guide", async () => {
+    answers = [ok(row({ book_slug: "geezy-book-1-guide" }))];
+    await store.createGrant({ kind: "purchase", bookSlug: "parents-guide", recipientName: "Jane", stripeSessionId: "cs_test_2" });
+    expect(argsOf(queries[0], "insert")[0][0]).toMatchObject({ book_slug: "geezy-book-1-guide" });
+  });
+
   it("reports any other database failure as an error", async () => {
     answers = [failed()];
     expect(await store.createGrant({ kind: "review", bookSlug: "geezy-book-1", recipientName: "Jane" })).toEqual({ ok: false, reason: "error" });
@@ -268,6 +274,15 @@ describe("openCode", () => {
     answers = [ok(bought), copyRecorded, ok([{ ...bought, first_used_at: NOW.toISOString() }])];
     expect((await store.openCode(CODE, NOW)).ok).toBe(true);
     expect(argsOf(updates()[1], "update")[0][0]).toEqual({ first_used_at: NOW.toISOString() });
+  });
+
+  it("opens a code issued under the old single-Guide slug from the Geezy Book 1 Guide's master", async () => {
+    await storageWorks();
+    const bought = row({ kind: "purchase", book_slug: "parents-guide", expires_at: iso(300 * 24 * HOUR) });
+    answers = [ok(bought), copyRecorded, ok([{ ...bought, first_used_at: NOW.toISOString() }])];
+    expect((await store.openCode(CODE, NOW)).ok).toBe(true);
+    expect(bucket.download).toHaveBeenCalledWith("masters/geezy-book-1-guide.pdf");
+    expect(bucket.createSignedUrl.mock.calls[0][2]).toMatchObject({ download: "The Geezy Goober - Book 1 - Parents Guide.pdf" });
   });
 
   it("treats a row naming a book no longer in the catalog as invalid", async () => {
@@ -567,5 +582,38 @@ describe("masterUploaded", () => {
     expect(await store.masterUploaded(book)).toBeNull();
     dbConfigured = false;
     expect(await store.masterUploaded(book)).toBeNull();
+  });
+});
+
+describe("paid Guide delivery helpers", () => {
+  it("finds the paid copy of one checkout, or none, or says it could not look", async () => {
+    answers = [ok(row({ kind: "purchase" }))];
+    expect(await store.findGrantBySession("cs_test_1")).toMatchObject({ id: GRANT_ID, kind: "purchase" });
+    expect(argsOf(queries[0], "eq")[0]).toEqual(["stripe_session_id", "cs_test_1"]);
+    answers = [ok(null)];
+    expect(await store.findGrantBySession("cs_test_1")).toBeNull();
+    answers = [failed()];
+    expect(await store.findGrantBySession("cs_test_1")).toBe("error");
+    dbConfigured = false;
+    expect(await store.findGrantBySession("cs_test_1")).toBe("error");
+  });
+
+  it("records when the code was emailed", async () => {
+    answers = [ok(null)];
+    expect(await store.markGrantEmailed(GRANT_ID, NOW)).toBe(true);
+    expect(argsOf(queries[0], "update")[0][0]).toEqual({ email_sent_at: NOW.toISOString() });
+    answers = [failed()];
+    expect(await store.markGrantEmailed(GRANT_ID, NOW)).toBe(false);
+  });
+
+  it("removes only a paid copy whose code was never emailed", async () => {
+    answers = [ok(null)];
+    expect(await store.deleteUnsentGrant(GRANT_ID)).toBe(true);
+    const calls = queries[0].calls;
+    expect(calls.some(([m]) => m === "delete")).toBe(true);
+    expect(argsOf(queries[0], "eq")).toEqual([["id", GRANT_ID], ["kind", "purchase"]]);
+    expect(argsOf(queries[0], "is")).toEqual([["email_sent_at", null]]);
+    answers = [failed()];
+    expect(await store.deleteUnsentGrant(GRANT_ID)).toBe(false);
   });
 });

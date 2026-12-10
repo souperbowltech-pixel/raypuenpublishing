@@ -71,12 +71,12 @@ describe("every checkout route refuses to run without a real Stripe key", () => 
   }
 
   it("guide refuses too, though its own closed-for-sale gate answers first", async () => {
-    // The Guide is not on sale until the manuscript exists
-    // (PARENTS_GUIDE_DIGITAL_LIVE), and that gate sits above the Stripe guard
+    // A Guide is not on sale until its file is in the library (its
+    // `available` flag), and that gate sits above the Stripe guard
     // deliberately: "not on sale yet" is the truer answer to a buyer than
     // "payments are not configured". Either way Stripe is never reached.
     const { POST } = await import("./guide/route");
-    const res = await POST(buildRequest({ email: "parent@example.test" }));
+    const res = await POST(buildRequest({ guide: "neighborhood-book-2-guide" }));
 
     expect(res.status).toBe(503);
     expect(createSessionMock).not.toHaveBeenCalled();

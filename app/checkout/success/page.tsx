@@ -3,7 +3,6 @@ import { publisherBrand } from "@/lib/book";
 import { stripe } from "@/lib/stripe";
 import { confirmationFromPaymentStatus, type CheckoutConfirmation } from "@/lib/checkout-status";
 import { getPatrolTokenBySession } from "@/lib/patrol-store";
-import { PARENTS_GUIDE_DIGITAL_LIVE } from "@/lib/pricing";
 import { printedBookBySku, type PrintedBook } from "@/lib/checkout";
 
 export const dynamic = "force-dynamic";
@@ -78,9 +77,7 @@ export default async function CheckoutSuccessPage({
               : isPatrol
               ? "Your payment has been received and your Chief Scout Patrol is ready. Your three gift invitations are waiting in your Patrol hub."
               : isGuide
-              ? PARENTS_GUIDE_DIGITAL_LIVE
-                ? "Your payment has been received. The Parent's Guide is on its way to the email address you used at checkout, as a download link."
-                : "Your payment has been received and recorded. The digital Guide is not being issued yet, so nothing will arrive by email today; we will contact you personally about it."
+              ? `Your payment has been received. Your Parent's Guide library code is on its way to the email address you used at checkout. Type it on our library page (/library) to download your Guide. If it has not arrived, email ${publisherBrand.imprint.email}.`
               : book
               ? `Your payment has been received. Your copy of ${book.title} will be printed for you and sent to the address you gave at checkout.`
               : "Your payment has been received. Your order is recorded and we will be in touch about it."

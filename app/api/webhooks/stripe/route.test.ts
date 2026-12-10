@@ -20,6 +20,7 @@ const sendPatrolReceipt = vi.fn();
 const sendBookOrderNotice = vi.fn();
 const addSubscriberToMailerLite = vi.fn();
 const alertFailure = vi.fn();
+const deliverPaidGuide = vi.fn();
 // The order's notice columns as the database keeps them: a live claim, then a sent time.
 const noticeClaims = new Set<string>();
 const noticesSent = new Set<string>();
@@ -63,6 +64,7 @@ vi.mock("@/lib/mailerlite", () => ({
 }));
 vi.mock("@/lib/alerts", () => ({ alertFailure: (...a: unknown[]) => alertFailure(...a) }));
 vi.mock("@/lib/supabase", () => ({ isProduction: false }));
+vi.mock("@/lib/guide-delivery", () => ({ ANOTHER_DELIVERY: "another delivery is sending", deliverPaidGuide: (...a: unknown[]) => deliverPaidGuide(...a) }));
 
 const { POST } = await import("@/app/api/webhooks/stripe/route");
 
@@ -92,6 +94,7 @@ beforeEach(() => {
   createPatrolLeader.mockResolvedValue({ leader: {}, token: "PT-1", giftCodes: ["GP-1", "GP-2", "GP-3"] });
   sendPatrolReceipt.mockResolvedValue({ sent: true, id: "msg_1" });
   sendBookOrderNotice.mockResolvedValue({ sent: true, id: "msg_2" });
+  deliverPaidGuide.mockResolvedValue({ ok: true, nameFallback: false });
   noticeClaims.clear();
   noticesSent.clear();
   claimAvailable = true;
@@ -222,6 +225,79 @@ describe("a Book 3 unlock that did not save must not close the order (BUG-01)", 
       "cs_test_webhook_1",
       expect.objectContaining({ fulfillmentStatus: "fulfilled" })
     );
+  });
+});
+
+describe("a paid Parent's Guide", () => {
+  const guideEvent = (metadata: Record<string, string> = { order_type: "guide_digital", guide: "neighborhood-book-2-guide" }) => ({
+    type: "checkout.session.completed",
+    data: { object: session({ amount_total: 1995, metadata }) },
+  });
+
+  beforeEach(() => stripeMock.webhooks.constructEvent.mockReturnValue(guideEvent()));
+
+  it("delivers the Guide named in the session and closes the order", async () => {
+    expect((await post()).status).toBe(200);
+    expect(deliverPaidGuide).toHaveBeenCalledWith({
+      sessionId: "cs_test_webhook_1",
+      guideSlug: "neighborhood-book-2-guide",
+      email: "buyer@example.com",
+      name: "A Buyer",
+    });
+    expect(markOrder).toHaveBeenCalledWith("cs_test_webhook_1", { fulfillmentStatus: "fulfilled", lastError: null });
+    expect(alertFailure).not.toHaveBeenCalled();
+  });
+
+  it("tells Ray when the buyer's name could not be printed on the copy", async () => {
+    deliverPaidGuide.mockResolvedValue({ ok: true, nameFallback: true });
+    expect((await post()).status).toBe(200);
+    expect(alertFailure).toHaveBeenCalledWith(expect.stringContaining("Puen Publishing Family"), { session: "cs_test_webhook_1" });
+  });
+
+  it("asks Stripe to retry a delivery a retry can fix, and never closes the order", async () => {
+    deliverPaidGuide.mockResolvedValue({ ok: false, retry: true, reason: "email: timeout" });
+    expect((await post()).status).toBe(500);
+    expect(markOrder).toHaveBeenCalledWith("cs_test_webhook_1", { fulfillmentStatus: "failed", lastError: "Parent's Guide not delivered: email: timeout" });
+    expect(markOrder).not.toHaveBeenCalledWith("cs_test_webhook_1", expect.objectContaining({ fulfillmentStatus: "fulfilled" }));
+    expect(alertFailure).toHaveBeenCalledWith(expect.stringContaining("Stripe will retry"), expect.objectContaining({ reason: "email: timeout" }));
+  });
+
+  it("stops retrying what a retry cannot fix, and tells Ray to issue a code by hand", async () => {
+    deliverPaidGuide.mockResolvedValue({ ok: false, retry: false, reason: "unknown guide" });
+    expect((await post()).status).toBe(200);
+    expect(alertFailure).toHaveBeenCalledWith(expect.stringContaining("issue a code by hand from /admin"), expect.objectContaining({ reason: "unknown guide" }));
+  });
+
+  it("leaves the order alone while a concurrent delivery holds it, and only asks for a retry", async () => {
+    deliverPaidGuide.mockResolvedValue({ ok: false, retry: true, reason: "another delivery is sending" });
+    expect((await post()).status).toBe(500);
+    expect(markOrder).not.toHaveBeenCalledWith("cs_test_webhook_1", expect.objectContaining({ fulfillmentStatus: "failed" }));
+    expect(alertFailure).not.toHaveBeenCalled();
+  });
+
+  it("marks the order failed, alerts and retries when delivery throws", async () => {
+    deliverPaidGuide.mockRejectedValue(new Error("supabase client blew up"));
+    expect((await post()).status).toBe(500);
+    expect(markOrder).toHaveBeenCalledWith("cs_test_webhook_1", expect.objectContaining({ fulfillmentStatus: "failed" }));
+    expect(alertFailure).toHaveBeenCalledWith(expect.stringContaining("Stripe will retry"), expect.objectContaining({ reason: "threw: supabase client blew up" }));
+  });
+
+  it("tells Ray when a code went out but was not marked as sent", async () => {
+    deliverPaidGuide.mockResolvedValue({ ok: true, nameFallback: false, unmarked: true });
+    expect((await post()).status).toBe(200);
+    expect(alertFailure).toHaveBeenCalledWith(expect.stringContaining("not marked as sent"), { session: "cs_test_webhook_1" });
+  });
+
+  it("never writes the buyer's full email address into an alert", async () => {
+    deliverPaidGuide.mockResolvedValue({ ok: false, retry: false, reason: "email: rejected" });
+    await post();
+    expect(JSON.stringify(alertFailure.mock.calls)).not.toContain("buyer@example.com");
+  });
+
+  it("is not run for any other kind of order", async () => {
+    stripeMock.webhooks.constructEvent.mockReturnValue(guideEvent({ order_type: "patrol_bundle" }));
+    await post();
+    expect(deliverPaidGuide).not.toHaveBeenCalled();
   });
 });
 

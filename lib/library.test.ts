@@ -36,7 +36,7 @@ afterEach(() => {
 
 describe("catalog", () => {
   it("knows each book by its slug, and nothing else", () => {
-    expect(LIBRARY_BOOKS.map((b) => b.slug)).toEqual(["geezy-book-1", "neighborhood-book-1", "parents-guide"]);
+    expect(LIBRARY_BOOKS.map((b) => b.slug)).toEqual(["geezy-book-1", "neighborhood-book-1", "neighborhood-book-1-guide", "neighborhood-book-2-guide", "geezy-book-1-guide"]);
     expect(findBook("neighborhood-book-1")?.masterPath).toBe("masters/neighborhood-book-1.pdf");
     expect(findBook("../secrets")).toBeNull();
     expect(findBook(undefined)).toBeNull();

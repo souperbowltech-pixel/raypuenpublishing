@@ -57,20 +57,12 @@ describe("the checkout success page treats the digital Guide as digital too", ()
     expect(page).toContain("{isPaid && book && (");
   });
 
-  it("promises the email only while the Guide is actually being issued", () => {
-    // The claim and the flag have to travel together: the sentence about a
-    // download link must sit inside the PARENTS_GUIDE_DIGITAL_LIVE branch.
-    const claim = "on its way to the email address you used at checkout";
-    const at = page.indexOf(claim);
-    expect(at).toBeGreaterThan(-1);
-    // Look only at the conditional immediately before the sentence. Searching
-    // the whole file would pass on the import line alone, which is a test that
-    // cannot fail.
-    expect(page.slice(Math.max(0, at - 200), at)).toContain("PARENTS_GUIDE_DIGITAL_LIVE");
-  });
-
-  it("says plainly that nothing will arrive while it is closed", () => {
-    expect(page).toContain("nothing will arrive by email today");
+  it("tells a Guide buyer where the code goes and where to use it, with a way to reach us", () => {
+    // A Guide can only be bought once its file is in the library, and the
+    // webhook emails the code (lib/guide-delivery.ts), so the promise is real.
+    expect(page).toContain("library code is on its way to the email address you used at checkout");
+    expect(page).toContain("our library page (/library)");
+    expect(page).toContain("publisherBrand.imprint.email");
   });
 });
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe, isStripeConfigured, STRIPE_NOT_CONFIGURED_MESSAGE } from "@/lib/stripe";
-import { PARENTS_GUIDE_DIGITAL_PRICE, PARENTS_GUIDE_DIGITAL_LIVE } from "@/lib/pricing";
+import { findGuide, guideOffer } from "@/lib/guides";
 import { publisherBrand } from "@/lib/book";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { getSiteOrigin } from "@/lib/site";
@@ -8,13 +8,23 @@ import { getSiteOrigin } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  // Closed until the Guide can actually be delivered (see PARENTS_GUIDE_DIGITAL_LIVE).
-  // Enforced here and not only on the page, because a hidden button is not a rule.
-  if (!PARENTS_GUIDE_DIGITAL_LIVE) {
-    return NextResponse.json(
-      { error: "The digital Parent's Guide is not on sale yet." },
-      { status: 503 }
-    );
+  const raw = await request.json().catch(() => ({}));
+  // A JSON null, string or array names no Guide, never a crash.
+  const body: Record<string, unknown> = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const guide = findGuide(body.guide);
+  if (!guide) {
+    return NextResponse.json({ error: "Please choose a Parent's Guide." }, { status: 400 });
+  }
+  // Only a Book 2 Guide is sold on its own: Book 1's is free after two
+  // families, and from Book 3 the Guide comes inside the book kit.
+  const offer = guideOffer(guide.book);
+  if (offer.kind !== "paid") {
+    return NextResponse.json({ error: "This Parent's Guide is not sold on its own." }, { status: 400 });
+  }
+  // Closed until its file is in the library and can be delivered. Enforced
+  // here and not only on the page, because a hidden button is not a rule.
+  if (!guide.available) {
+    return NextResponse.json({ error: "This Parent's Guide is not on sale yet." }, { status: 503 });
   }
 
   // Never let the build-time placeholder key reach a paying customer: fail
@@ -45,11 +55,10 @@ export async function POST(request: NextRequest) {
           price_data: {
             currency: "usd",
             product_data: {
-              name: "Parent's Guide & Teacher's Master Manual (Digital Edition)",
-              description:
-                "Instant Digital Download: Master curriculum, virtue lessons, and companion guide for The Geezy Goober.",
+              name: guide.title,
+              description: "A download in full colour. Your library code arrives by email.",
             },
-            unit_amount: Math.round(PARENTS_GUIDE_DIGITAL_PRICE * 100), // $29.97 -> 2997 cents
+            unit_amount: Math.round(offer.price * 100),
           },
           quantity: 1,
         },
@@ -58,6 +67,7 @@ export async function POST(request: NextRequest) {
       metadata: {
         channel: "guide_digital",
         order_type: "guide_digital",
+        guide: guide.slug,
       },
       custom_text: {
         submit: { message: publisherBrand.fullCredit },

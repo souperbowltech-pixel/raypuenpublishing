@@ -147,6 +147,45 @@ export async function createGrant(input: CreateInput): Promise<CreateResult> {
   return { ok: true, grant: toGrant(data as Row), code };
 }
 
+/** The paid copy made for one Stripe checkout: null when there is none, "error" when it cannot be read. */
+export async function findGrantBySession(stripeSessionId: string): Promise<Grant | null | "error"> {
+  if (!supabase || !libraryReady()) return "error";
+  const { data, error } = await supabase
+    .from("library_grants")
+    .select(COLUMNS)
+    .eq("stripe_session_id", stripeSessionId)
+    .maybeSingle();
+  if (error) {
+    console.error("[library] grant lookup failed", error.code, error.message);
+    return "error";
+  }
+  return data ? toGrant(data as Row) : null;
+}
+
+/** The code reached the buyer. Returns false when that could not be recorded. */
+export async function markGrantEmailed(id: string, now: Date = new Date()): Promise<boolean> {
+  if (!supabase || !libraryReady()) return false;
+  const { error } = await supabase.from("library_grants").update({ email_sent_at: now.toISOString() }).eq("id", id);
+  if (error) console.error("[library] email time not saved", error.code, error.message);
+  return !error;
+}
+
+/**
+ * Remove a paid copy whose code never reached the buyer. The code is kept only
+ * as a hash, so it can never be sent again; removing the row lets a retry make
+ * a fresh one. A row already marked as emailed is never removed.
+ */
+export async function deleteUnsentGrant(id: string): Promise<boolean> {
+  if (!supabase || !libraryReady()) return false;
+  const { error } = await supabase
+    .from("library_grants")
+    .delete()
+    .eq("id", id)
+    .eq("kind", "purchase")
+    .is("email_sent_at", null);
+  if (error) console.error("[library] unsent grant not removed", error.code, error.message);
+  return !error;
+}
 
 /** One page of Ray's list of codes. */
 export const GRANTS_PAGE_SIZE = 50;
