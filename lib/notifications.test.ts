@@ -6,6 +6,7 @@ import {
   formatAddress,
   sendBookOrderNotice,
   shippingFromSession,
+  sendGuideCode,
 } from "@/lib/notifications";
 import { publisherBrand } from "@/lib/book";
 
@@ -83,6 +84,52 @@ describe("the Patrol receipt", () => {
     delete process.env.RESEND_API_KEY;
     const result = await sendPatrolReceipt({ to: "parent@example.com", token: "PT-A", giftCodes: [] });
     expect(result).toEqual({ sent: false, reason: "not-configured" });
+  });
+});
+
+describe("the paid Parent's Guide code", () => {
+  const send = (over: { namePrinted?: boolean; replacesEarlier?: boolean } = {}) =>
+    sendGuideCode({
+      to: "parent@example.com",
+      guideTitle: "The Neighborhood Chronicles, Book 2: Parent's Guide",
+      code: "ABCD-2345-WXYZ",
+      idempotencyKey: "guide-code:g1",
+      namePrinted: true,
+      replacesEarlier: false,
+      ...over,
+    });
+
+  it("carries the code, the Guide it opens, and the page to type it on", async () => {
+    expect((await send()).sent).toBe(true);
+    const body = sentBody();
+    expect(body.to).toBe("parent@example.com");
+    expect(body.text).toContain("ABCD-2345-WXYZ");
+    expect(body.text).toContain("The Neighborhood Chronicles, Book 2: Parent's Guide");
+    expect(body.text).toContain("https://puenpublishing.com/library");
+    expect(body.text).toContain("carries your name");
+    expect(body.text).not.toContain("replaces any earlier code");
+    expect(body.text).toContain(publisherBrand.fullCredit);
+  });
+
+  it("does not promise the buyer's name when it could not be printed", async () => {
+    await send({ namePrinted: false });
+    expect(sentBody().text).not.toContain("your name");
+    expect(sentBody().text).toContain("marked for family use");
+  });
+
+  it("says when this code replaces one an earlier email may hold", async () => {
+    await send({ replacesEarlier: true });
+    expect(sentBody().text).toContain("This code replaces any earlier code we sent for this order.");
+  });
+
+  it("is sent once per code, so a retried send cannot repeat an old one", async () => {
+    await send();
+    expect(fetchMock.mock.calls[0][1].headers["Idempotency-Key"]).toBe("guide-code:g1");
+  });
+
+  it("returns the failure unchanged when email is not set up", async () => {
+    delete process.env.RESEND_API_KEY;
+    expect(await send()).toEqual({ sent: false, reason: "not-configured" });
   });
 });
 

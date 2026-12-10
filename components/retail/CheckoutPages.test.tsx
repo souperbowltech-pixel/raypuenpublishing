@@ -59,6 +59,14 @@ describe("/checkout/success", () => {
     }
   });
 
+  it("tells a Guide buyer their library code is on its way, and where to use it", async () => {
+    const html = await success(paid({ order_type: "guide_digital", guide: "neighborhood-book-2-guide" }));
+    expect(html).toContain("library code is on its way to the email address you used at checkout");
+    expect(html).toContain("our library page (/library)");
+    expect(html).toContain("info@puenpublishing.com");
+    expect(html).not.toMatch(/not being issued|nothing will arrive/);
+  });
+
   it("promises nothing about printing for a paid session it cannot name", async () => {
     const html = await success(paid({ channel: "retail", sku: "PUEN-XX-999" }));
     expect(html).toContain("Your order is recorded and we will be in touch about it.");

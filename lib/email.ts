@@ -53,6 +53,19 @@ export interface EmailMessage {
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const TIMEOUT_MS = 8_000;
 
+/**
+ * Whether a retry could fix a failed send. Missing settings, a bad recipient
+ * and a 4xx from Resend (unverified domain, revoked key, bad sender) fail the
+ * same way every time, and retrying them would fail the whole webhook for
+ * Stripe's three-day retry window, which can get the endpoint disabled.
+ */
+export function emailFailureIsTransient(reason: string, error?: string): boolean {
+  if (reason === "timeout" || reason === "error") return true;
+  if (reason !== "rejected") return false;
+  const status = Number(/^HTTP (\d{3})/.exec(error ?? "")?.[1]);
+  return status === 408 || status === 409 || status === 429 || status >= 500;
+}
+
 /** True when both the key and the sending address are present. */
 export function emailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);

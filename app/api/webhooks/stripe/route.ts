@@ -9,6 +9,8 @@ import { isProduction } from "@/lib/supabase";
 import { createPatrolLeader } from "@/lib/patrol-store";
 import { sendBookOrderNotice, sendPatrolReceipt, shippingFromSession } from "@/lib/notifications";
 import { redactEmail, redactToken } from "@/lib/redact";
+import { emailFailureIsTransient } from "@/lib/email";
+import { ANOTHER_DELIVERY, deliverPaidGuide, type GuideDelivery } from "@/lib/guide-delivery";
 
 const TOKEN_REGEX = /^[A-Za-z0-9_-]{3,64}$/;
 
@@ -177,9 +179,45 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2c. Digital Guide purchase fulfillment
+    // 2c. A paid Parent's Guide: a library code by email (lib/guide-delivery.ts).
     if (orderType === "guide_digital") {
-      await markOrder(session.id, { fulfillmentStatus: "fulfilled", lastError: null });
+      let delivery: GuideDelivery;
+      try {
+        delivery = await deliverPaidGuide({
+          sessionId: session.id,
+          guideSlug: session.metadata?.guide,
+          email: customerEmail,
+          name: customerName,
+        });
+      } catch (err: any) {
+        delivery = { ok: false, retry: true, reason: `threw: ${err?.message || err}` };
+      }
+      if (delivery.ok) {
+        await markOrder(session.id, { fulfillmentStatus: "fulfilled", lastError: null });
+        if (delivery.nameFallback) {
+          await alertFailure("Parent's Guide sent, but the buyer's name could not be printed: the copy says Puen Publishing Family", {
+            session: session.id,
+          });
+        }
+        if (delivery.unmarked) {
+          await alertFailure("Parent's Guide code emailed, but not marked as sent: a redelivery could send a second code", {
+            session: session.id,
+          });
+        }
+      } else if (delivery.reason === ANOTHER_DELIVERY) {
+        // A concurrent delivery of this event holds it and closes the order;
+        // writing "failed" here could land after its "fulfilled".
+        retryNeeded = true;
+      } else {
+        if (delivery.retry) retryNeeded = true;
+        await markOrder(session.id, { fulfillmentStatus: "failed", lastError: `Parent's Guide not delivered: ${delivery.reason}` });
+        await alertFailure(
+          delivery.retry
+            ? "Parent's Guide paid but not delivered yet: Stripe will retry"
+            : "Parent's Guide paid but not delivered: issue a code by hand from /admin",
+          { session: session.id, email: redactEmail(customerEmail), reason: delivery.reason }
+        );
+      }
     }
 
     // 3. Auto-sync buyer to MailerLite (alert-only: a retry can't fix a bad key/field).
@@ -213,19 +251,6 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ received: true });
-}
-
-/**
- * Whether a retry could fix a failed send. Missing settings, a bad recipient
- * and a 4xx from Resend (unverified domain, revoked key, bad sender) fail the
- * same way every time, and retrying them would fail the whole webhook for
- * Stripe's three-day retry window, which can get the endpoint disabled.
- */
-function emailFailureIsTransient(reason: string, error?: string): boolean {
-  if (reason === "timeout" || reason === "error") return true;
-  if (reason !== "rejected") return false;
-  const status = Number(/^HTTP (\d{3})/.exec(error ?? "")?.[1]);
-  return status === 408 || status === 409 || status === 429 || status >= 500;
 }
 
 /**
