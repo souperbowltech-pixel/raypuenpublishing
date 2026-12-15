@@ -219,6 +219,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           "reservationsTable",
           // The "ordering is open" outbox.
           "orderingNoticesTable",
+          // The church network records.
+          "partnersTable",
         ].sort()
       );
     });

@@ -6,11 +6,12 @@ import { publisherBrand } from "@/lib/book";
  * out, it is a narrow card that holds only the sign-in form.
  */
 
-type Section = "overview" | "campaign";
+type Section = "overview" | "campaign" | "partners";
 
 const NAV: { id: Section; href: string; label: string }[] = [
   { id: "overview", href: "/admin", label: "Overview" },
   { id: "campaign", href: "/admin/campaign", label: "Campaign" },
+  { id: "partners", href: "/admin/partners", label: "Church network" },
 ];
 
 const LINK = "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";

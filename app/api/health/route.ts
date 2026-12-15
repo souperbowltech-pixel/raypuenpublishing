@@ -69,6 +69,8 @@ const READ_CHECKS: [string, string, string][] = [
   ["reservationsTable", "reservations", "id"],
   // The "ordering is open" outbox (migration 20261210).
   ["orderingNoticesTable", "ordering_notices", "id"],
+  // The church network records (migration 20261214).
+  ["partnersTable", "partners", "id"],
   // Private review copies and paid Guide codes (migration 20261114).
   ["libraryGrantsTable", "library_grants", "id"],
   // The shared rate limit (migration 20261115). Without it limits quietly fall

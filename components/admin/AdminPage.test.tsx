@@ -119,6 +119,7 @@ describe("/admin", () => {
     signedIn = true;
     const html = await render();
     expect(html).toContain('href="/admin/campaign"');
+    expect(html).toContain('href="/admin/partners"');
     for (const id of ["guides", "school-requests", "library-codes"]) {
       expect(html).toContain(`href="#${id}"`);
       expect(html).toContain(`id="${id}"`);
