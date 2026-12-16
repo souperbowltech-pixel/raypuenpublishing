@@ -136,13 +136,59 @@ describe("partnerLevel", () => {
   });
 });
 
+describe("rows", () => {
+  it("reads the code and status, and treats a row from before migration 20261216 as confirmed with no code", async () => {
+    answer = { data: [dbRow(1, { code: "ABCDEFGH", status: "pending" }), dbRow(2)], error: null };
+    const page = await store.listPartners(id(900));
+    expect(page?.rows[0]).toMatchObject({ code: "ABCDEFGH", status: "pending" });
+    expect(page?.rows[1]).toMatchObject({ code: "", status: "confirmed" });
+  });
+});
+
+describe("partnerByCode", () => {
+  it("finds the link's owner by its code and asks for no contact details", async () => {
+    answer = { data: { id: id(3), name: "Pacific Union", level: "union", status: "pending" }, error: null };
+    expect(await store.partnerByCode("ABCDEFGH")).toEqual({ id: id(3), name: "Pacific Union", level: "union", status: "pending" });
+    expect(args("select")[0][0]).toBe("id, name, level, status");
+    expect(args("eq")[0]).toEqual(["code", "ABCDEFGH"]);
+  });
+
+  it("says missing for an unknown code and null when the database cannot be read", async () => {
+    answer = { data: null, error: null };
+    expect(await store.partnerByCode("ABCDEFGH")).toBe("missing");
+    answer = { data: null, error: { code: "57014", message: "timeout" } };
+    expect(await store.partnerByCode("ABCDEFGH")).toBeNull();
+    dbConfigured = false;
+    expect(await store.partnerByCode("ABCDEFGH")).toBeNull();
+    dbConfigured = true;
+  });
+});
+
 describe("createPartner", () => {
   it("saves the row with a fresh code in the database's format", async () => {
     answer = { data: { id: id(7) }, error: null };
-    expect(await store.createPartner(input)).toEqual({ ok: true, id: id(7) });
+    const result = await store.createPartner(input);
     const row = args("insert")[0][0] as Record<string, unknown>;
     expect(row).toMatchObject({ name: "Grace Church", level: "church", parent_id: id(900), countries: [], contact_name: null, contact_email: null });
     expect(row.code).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);
+    // The code that was saved is the one handed back, so a sign up can show its link at once.
+    expect(result).toEqual({ ok: true, id: id(7), code: row.code });
+    // Ray's own entries leave status to the database's default (confirmed).
+    expect(row).not.toHaveProperty("status");
+  });
+
+  it("never calls a missing status column (migration not run) a duplicate", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answer = { data: null, error: { code: "PGRST204", message: "Could not find the 'status' column of 'partners'" } };
+    expect(await store.createPartner({ ...input, status: "pending" })).toEqual({ ok: false, reason: "unavailable" });
+    answer = { data: null, error: { code: "42703", message: "column status does not exist" } };
+    expect(await store.createPartner({ ...input, status: "pending" })).toEqual({ ok: false, reason: "error" });
+  });
+
+  it("saves a sign up through a link as pending", async () => {
+    answer = { data: { id: id(7) }, error: null };
+    await store.createPartner({ ...input, status: "pending" });
+    expect(args("insert")[0][0]).toMatchObject({ status: "pending" });
   });
 
   it("tries once more with a new code when the random code clashes", async () => {
@@ -150,9 +196,10 @@ describe("createPartner", () => {
       { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "partners_code_key"' } },
       { data: { id: id(8) }, error: null },
     ];
-    expect(await store.createPartner(input)).toEqual({ ok: true, id: id(8) });
+    const result = await store.createPartner(input);
     const [first, second] = args("insert").map((a) => (a[0] as { code: string }).code);
     expect(first).not.toBe(second);
+    expect(result).toEqual({ ok: true, id: id(8), code: second });
   });
 
   it("gives up after a second clash, without calling it a duplicate name", async () => {

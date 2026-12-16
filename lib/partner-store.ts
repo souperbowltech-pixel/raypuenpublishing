@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import {
   isPartnerLevel, newPartnerCode, parsePartnerCursor, partnerCursor,
-  type Partner, type PartnerFields, type PartnerLevel,
+  type Partner, type PartnerFields, type PartnerLevel, type PartnerStatus,
 } from "@/lib/partners";
 
 /**
@@ -27,6 +27,9 @@ type DbPartner = {
   contact_email: string | null;
   created_at: string;
   child_count: number | string | null;
+  // Missing until migration 20261216 is run.
+  code?: string | null;
+  status?: string | null;
 };
 
 function toPartner(row: DbPartner): Partner | null {
@@ -41,6 +44,8 @@ function toPartner(row: DbPartner): Partner | null {
     contactEmail: row.contact_email,
     createdAt: row.created_at,
     childCount: Number(row.child_count ?? 0),
+    code: row.code ?? "",
+    status: row.status === "pending" ? "pending" : "confirmed",
   };
 }
 
@@ -129,6 +134,30 @@ export async function partnerLevel(id: string): Promise<PartnerLevel | "missing"
   return isPartnerLevel(level) ? level : "missing";
 }
 
+/** The owner of a sign up link: enough to say what registers through it, never its contact. */
+export interface LinkOwner {
+  id: string;
+  name: string;
+  level: PartnerLevel;
+  status: PartnerStatus;
+}
+
+/** The body whose code this is. "missing" when no body has it; null when the database cannot be read. */
+export async function partnerByCode(code: string): Promise<LinkOwner | "missing" | null> {
+  if (!supabase) return null;
+  // Asking for status also means that, before migration 20261216, the page says
+  // "unavailable" instead of offering a form whose every sign up would fail.
+  const { data, error } = await supabase.from("partners").select("id, name, level, status").eq("code", code).maybeSingle();
+  if (error) {
+    console.error("[partners] code lookup failed", error.code, error.message);
+    return null;
+  }
+  const row = data as { id: string; name: string; level: string; status: string } | null;
+  if (!row) return "missing";
+  if (!isPartnerLevel(row.level)) return null;
+  return { id: row.id, name: row.name, level: row.level, status: row.status === "pending" ? "pending" : "confirmed" };
+}
+
 export type WriteFailure = "duplicate" | "parent-level" | "parent-missing" | "has-children" | "not-found" | "unavailable" | "error";
 export type WriteResult<T = object> = ({ ok: true } & T) | { ok: false; reason: WriteFailure };
 
@@ -150,26 +179,28 @@ const isCodeClash = (error: NonNullable<DbError>) => error.code === "23505" && (
 export interface NewPartner extends PartnerFields {
   level: PartnerLevel;
   parentId: string | null;
+  /** Ray's entries are confirmed (the default); a sign up through a link is pending. */
+  status?: PartnerStatus;
 }
 
 /** Adds one body. A clash on the random code (about one in 850 billion) is tried once more with a new one. */
-export async function createPartner(input: NewPartner): Promise<WriteResult<{ id: string }>> {
+export async function createPartner(input: NewPartner): Promise<WriteResult<{ id: string; code: string }>> {
   if (!supabase) return { ok: false, reason: "unavailable" };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { data, error } = await supabase
-      .from("partners")
-      .insert({
-        name: input.name,
-        level: input.level,
-        parent_id: input.parentId,
-        countries: input.countries,
-        contact_name: input.contactName,
-        contact_email: input.contactEmail,
-        code: newPartnerCode(),
-      })
-      .select("id")
-      .single();
-    if (!error && data) return { ok: true, id: (data as { id: string }).id };
+    const code = newPartnerCode();
+    const row: Record<string, unknown> = {
+      name: input.name,
+      level: input.level,
+      parent_id: input.parentId,
+      countries: input.countries,
+      contact_name: input.contactName,
+      contact_email: input.contactEmail,
+      code,
+    };
+    // Left out for Ray's own entries, so adding by hand keeps working before migration 20261216.
+    if (input.status === "pending") row.status = "pending";
+    const { data, error } = await supabase.from("partners").insert(row).select("id").single();
+    if (!error && data) return { ok: true, id: (data as { id: string }).id, code };
     if (error && isCodeClash(error) && attempt === 0) continue;
     if (error) {
       console.error("[partners] create failed", error.code, error.message);

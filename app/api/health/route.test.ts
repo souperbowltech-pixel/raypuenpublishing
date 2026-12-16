@@ -220,6 +220,7 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           // The "ordering is open" outbox.
           "orderingNoticesTable",
           // The church network records.
+          "partnersStatus",
           "partnersTable",
         ].sort()
       );

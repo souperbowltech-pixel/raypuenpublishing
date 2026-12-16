@@ -26,7 +26,7 @@ function post(body: unknown, type = "application/json") {
 beforeEach(() => {
   signedIn = true;
   allowed = true;
-  create.mockReset().mockResolvedValue({ ok: true, id: ID });
+  create.mockReset().mockResolvedValue({ ok: true, id: ID, code: "ABCDEFGH" });
   update.mockReset().mockResolvedValue({ ok: true });
   remove.mockReset().mockResolvedValue({ ok: true });
   level.mockReset().mockResolvedValue("church");

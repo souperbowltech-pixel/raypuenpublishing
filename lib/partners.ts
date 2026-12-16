@@ -15,7 +15,7 @@ import { LEVEL_LABEL, PARENT_LEVEL, mayStandAlone, type PartnerField, type Partn
 
 export {
   PARTNER_LEVELS, LEVEL_LABEL, LEVEL_PLURAL, PARENT_LEVEL, CHILD_LEVEL, mayStandAlone, isPartnerLevel,
-  type PartnerLevel, type Partner,
+  PARTNER_STATUSES, type PartnerLevel, type PartnerStatus, type Partner,
 } from "@/lib/partner-levels";
 
 export const NAME_MAX = 120;

@@ -49,6 +49,13 @@ export function mayStandAlone(level: PartnerLevel): boolean {
   return level === "general_conference" || level === "church";
 }
 
+/**
+ * Ray's own entries are confirmed. A body that signed itself up through a link
+ * is pending until the body above confirms it; only confirmed bodies will earn.
+ */
+export const PARTNER_STATUSES = ["confirmed", "pending"] as const;
+export type PartnerStatus = (typeof PARTNER_STATUSES)[number];
+
 export function isPartnerLevel(value: unknown): value is PartnerLevel {
   return typeof value === "string" && (PARTNER_LEVELS as readonly string[]).includes(value);
 }
@@ -63,4 +70,7 @@ export interface Partner {
   contactEmail: string | null;
   createdAt: string;
   childCount: number;
+  /** The public handle in the body's sign up link (/join/<code>). Empty only before migration 20261216. */
+  code: string;
+  status: PartnerStatus;
 }
