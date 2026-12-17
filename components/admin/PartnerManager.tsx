@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/Spinner";
+import { getSiteOrigin } from "@/lib/site";
 import {
   CHILD_LEVEL, LEVEL_LABEL, LEVEL_PLURAL, PARENT_LEVEL, type Partner, type PartnerField as Field, type PartnerLevel,
 } from "@/lib/partner-levels";
@@ -29,6 +30,37 @@ function problemFrom(data: Record<string, unknown>, fallback: string): NonNullab
 }
 
 const labelClass = "mb-1 block text-xs font-bold uppercase tracking-wider text-ink-soft";
+
+/**
+ * A body's own sign up link, to hand to the bodies one level down. A church's
+ * code is for its families (a later part), so a church shows no link.
+ */
+function JoinLink({ row }: { row: Partner }) {
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  const below = CHILD_LEVEL[row.level];
+  if (!row.code || !below) return null;
+  const link = `${getSiteOrigin()}/join/${row.code}`;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
+    } catch {
+      setCopied("failed");
+    }
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-ink-soft">Sign up link for {LEVEL_PLURAL[below]}:</span>
+      <span className="break-all font-mono text-ink">{link}</span>
+      <button type="button" onClick={copy} className="btn-secondary min-h-11" aria-label={`Copy the sign up link of ${row.name}`}>
+        Copy
+      </button>
+      <span aria-live="polite" className="text-ink-soft">
+        {copied === "yes" ? "Copied." : copied === "failed" ? "Could not copy; select the link instead." : ""}
+      </span>
+    </div>
+  );
+}
 
 /** Name, contact and (for a Division) countries: the same inputs when adding and editing. */
 function DetailInputs({ prefix, level, values, problem }: {
@@ -310,6 +342,11 @@ export function PartnerManager({ parent, rows, olderHref = null, newestHref = nu
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <a href={`/admin/partners?in=${row.id}`} className="font-bold text-ink underline break-words">{row.name}</a>
+                  {row.status === "pending" && (
+                    <span className="ml-2 inline-block rounded-full bg-clay/15 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-clay-dark">
+                      Pending
+                    </span>
+                  )}
                   <p className="text-sm text-ink-soft">
                     {LEVEL_LABEL[row.level]}
                     {row.level !== "church" && `, ${row.childCount} under it`}
@@ -320,6 +357,7 @@ export function PartnerManager({ parent, rows, olderHref = null, newestHref = nu
                       Contact: {[row.contactName, row.contactEmail].filter(Boolean).join(", ")}
                     </p>
                   )}
+                  <JoinLink row={row} />
                 </div>
                 {editing !== row.id && (
                   <button type="button" onClick={() => setEditing(row.id)} className="btn-secondary">Edit</button>

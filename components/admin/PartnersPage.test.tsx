@@ -28,7 +28,8 @@ const render = async (searchParams: { in?: string; after?: string; q?: string } 
 const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
 const partner = (i: number, over: Partial<Partner> = {}): Partner => ({
   id: id(i), name: `Body ${i}`, level: "church", parentId: null, countries: [], contactName: null,
-  contactEmail: `pastor${i}@church.example`, createdAt: "2026-12-14T10:00:00.000Z", childCount: 0, ...over,
+  contactEmail: `pastor${i}@church.example`, createdAt: "2026-12-14T10:00:00.000Z", childCount: 0,
+  code: `CHURCH${"23456789"[i % 8]}${"23456789"[(i >> 3) % 8]}`, status: "confirmed", ...over,
 });
 
 beforeEach(() => {

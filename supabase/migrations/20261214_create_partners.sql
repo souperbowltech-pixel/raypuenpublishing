@@ -16,7 +16,9 @@
 -- code is a random public handle for the links to come; it is never guessed
 -- from the name.
 --
--- Only the server reads and writes (service role). Safe to re-run.
+-- Only the server reads and writes (service role). Safe to re-run until
+-- 20261216_partners_signup.sql has run; after that, run only 20261216 again
+-- (it changes the two functions' return shape, which this file cannot replace).
 
 begin;
 

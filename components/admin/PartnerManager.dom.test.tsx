@@ -21,6 +21,8 @@ const partner = (over: Partial<Partner> = {}): Partner => ({
   contactEmail: null,
   createdAt: "2026-12-14T10:00:00.000Z",
   childCount: 0,
+  code: "NADCODE2",
+  status: "confirmed",
   ...over,
 });
 const gc = partner({ id: id(900), name: "General Conference", level: "general_conference", parentId: null, countries: [], childCount: 1 });
@@ -63,6 +65,30 @@ afterEach(() => {
 });
 
 describe("the church network on /admin/partners", () => {
+  it("shows each body's sign up link for the level below, with Copy, and marks a body that signed itself up", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    mount({ parent: gc, rows: [partner({ status: "pending" })] });
+    expect(container.textContent).toContain("Pending");
+    expect(container.textContent).toContain("Sign up link for Unions:");
+    expect(container.textContent).toContain("/join/NADCODE2");
+    await click(container.querySelector('[aria-label="Copy the sign up link of North American Division"]')!);
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/join\/NADCODE2$/));
+    expect(container.textContent).toContain("Copied.");
+  });
+
+  it("shows no link for a church, whose code is for families, nor before the migration gives a code", () => {
+    const conference = partner({ id: id(5), name: "Southern California Conference", level: "conference", countries: [] });
+    mount({ parent: conference, rows: [partner({ id: id(6), name: "Grace Church", level: "church", parentId: id(5), countries: [], code: "CHURCH22" })] });
+    expect(container.textContent).not.toContain("Sign up link");
+    expect(container.textContent).not.toContain("Pending");
+    act(() => root.unmount());
+    container.remove();
+    mount({ parent: gc, rows: [partner({ code: "" })] });
+    expect(container.textContent).not.toContain("Sign up link");
+  });
+
+
   it("at the top, offers the General Conference or a church with nothing above it", () => {
     mount({ parent: null, rows: [] });
     const options = Array.from(container.querySelectorAll("#pa-level option")).map((o) => o.textContent);
