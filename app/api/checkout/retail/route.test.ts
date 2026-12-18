@@ -32,8 +32,9 @@ vi.mock("@/lib/rate-limit", () => ({
 
 const { POST } = await import("./route");
 
-function buildRequest(body?: unknown): NextRequest {
+function buildRequest(body?: unknown, cookies: Record<string, string> = {}): NextRequest {
   return {
+    cookies: { get: (name: string) => (name in cookies ? { name, value: cookies[name] } : undefined) },
     headers: {
       get: (name: string) => {
         if (name.toLowerCase() === "content-type") return "application/json";
@@ -127,6 +128,17 @@ describe("POST /api/checkout/retail, which book", () => {
     );
     expect(args.line_items[0].price_data.product_data.metadata.sku).toBe("PUEN-CB-001");
     expect(args.metadata).toMatchObject({ channel: "retail", sku: "PUEN-CB-001", quantity: "1" });
+  });
+
+  it("carries the church and sharer codes the family arrived with, so the sale can be credited", async () => {
+    await POST(buildRequest({ book: "neighborhood-book-1" }, { puen_church: "abcd efgh", puen_sharer: "SHARE234" }));
+    expect(sessionArgs().metadata).toMatchObject({ church_code: "ABCDEFGH", sharer_code: "SHARE234" });
+  });
+
+  it("carries no code for a cookie that cannot be one, nor without cookies", async () => {
+    await POST(buildRequest({ book: "neighborhood-book-1" }, { puen_church: "<script>" }));
+    expect(sessionArgs().metadata).not.toHaveProperty("church_code");
+    expect(sessionArgs().metadata).not.toHaveProperty("sharer_code");
   });
 
   it("sells The Neighborhood Chronicles under its own name and SKU, at the same price, with shipping collected", async () => {

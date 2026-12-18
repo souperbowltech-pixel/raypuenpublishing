@@ -6,6 +6,8 @@ import { listPartners, partnerLine, searchPartners } from "@/lib/partner-store";
 import { isUuid, LEVEL_LABEL, parsePartnerCursor } from "@/lib/partners";
 import { PartnerManager } from "@/components/admin/PartnerManager";
 import { SharerList } from "@/components/admin/SharerList";
+import { SharesPanel } from "@/components/admin/SharesPanel";
+import { getRates, recentCredits } from "@/lib/credit-store";
 import { listSharers } from "@/lib/sharer-store";
 import { parsePageCursor } from "@/lib/page-cursor";
 import { AdminGate, AdminShell } from "@/components/admin/AdminShell";
@@ -38,10 +40,13 @@ export default async function PartnersAdminPage({ searchParams }: { searchParams
   const missing = inId !== null && line !== null && line.length === 0;
   // Sharers are listed at the top of the network only.
   const sharersAfter = parsePageCursor(searchParams.sharers) ? searchParams.sharers : undefined;
-  const [page, hits, sharers] = await Promise.all([
+  const [page, hits, sharers, rates, credits] = await Promise.all([
     line === null ? Promise.resolve(null) : listPartners(parent?.id ?? null, after),
     query ? searchPartners(query) : Promise.resolve(null),
     inId ? Promise.resolve(undefined) : listSharers(sharersAfter),
+    // Rates and credits are shown at the top of the network only.
+    inId ? Promise.resolve(undefined) : getRates(),
+    inId ? Promise.resolve(undefined) : recentCredits(),
   ]);
 
   const here = parent ? `/admin/partners?in=${parent.id}` : "/admin/partners";
@@ -112,6 +117,8 @@ export default async function PartnersAdminPage({ searchParams }: { searchParams
       ) : (
         <PartnerManager parent={parent} rows={page?.rows ?? null} olderHref={olderHref} newestHref={after ? here : null} />
       )}
+
+      {rates !== undefined && credits !== undefined && <SharesPanel rates={rates} credits={credits} />}
 
       {sharers !== undefined && (
         <SharerList

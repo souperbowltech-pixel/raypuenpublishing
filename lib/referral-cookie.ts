@@ -10,7 +10,13 @@ import { rateLimit, clientIp } from "@/lib/rate-limit";
  * an outage all still land on the target page, just without a referrer.
  */
 
-export const REFERRAL_COOKIE_DAYS = 365;
+/**
+ * How long the browser keeps a followed link: 30 days, so a page that sends a
+ * visitor through someone's link once cannot keep that family for good. The
+ * server trusts the browser for this; it stores no visit time. Cookies set
+ * before 18 Dec were given a year and keep it.
+ */
+export const REFERRAL_COOKIE_DAYS = 30;
 
 /**
  * Visits per connection per minute. High on purpose: a whole congregation may

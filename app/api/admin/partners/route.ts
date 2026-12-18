@@ -7,6 +7,8 @@ import {
 import {
   confirmPartner, createPartner, deletePartner, partnerLevel, searchPartners, updatePartner, type WriteFailure,
 } from "@/lib/partner-store";
+import { setRates } from "@/lib/credit-store";
+import { CREDIT_ROLES, parseRate, type Rates } from "@/lib/sale-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +97,26 @@ export async function POST(req: NextRequest) {
       if (confirmed === "unavailable") return refused("unavailable");
       // Confirming twice (two tabs, or the body above clicked first) is not a problem to report.
       return adminJson({ ok: true, already: confirmed === "already" });
+    }
+
+    case "rates": {
+      // All five at once, as dollars per book ("2.50"), empty for not set.
+      const raw = body.rates;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return adminJson({ error: "Invalid request." }, 400);
+      const rates = {} as Rates;
+      for (const role of CREDIT_ROLES) {
+        // Every rate must be sent: a missing one must never quietly wipe a rate Ray set.
+        if (!(role in raw)) return adminJson({ error: "Invalid request." }, 400);
+        const cents = parseRate((raw as Record<string, unknown>)[role]);
+        if (cents === undefined) {
+          return adminJson({ error: "Please enter each rate in dollars, for example 2.50, up to 100.00, or leave it empty.", field: role }, 400);
+        }
+        rates[role] = cents;
+      }
+      if (!(await setRates(rates))) return refused("unavailable");
+      // Money rates: a plain record of each change, for the log.
+      console.info("[credits] rates changed", JSON.stringify(rates));
+      return adminJson({ ok: true });
     }
 
     case "search": {

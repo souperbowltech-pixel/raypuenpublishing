@@ -63,6 +63,8 @@ vi.mock("@/lib/mailerlite", () => ({
   addSubscriberToMailerLite: (...a: unknown[]) => addSubscriberToMailerLite(...a),
 }));
 vi.mock("@/lib/alerts", () => ({ alertFailure: (...a: unknown[]) => alertFailure(...a) }));
+const creditSale = vi.fn();
+vi.mock("@/lib/credit-sale", () => ({ creditSale: (...a: unknown[]) => creditSale(...a) }));
 vi.mock("@/lib/supabase", () => ({ isProduction: false }));
 vi.mock("@/lib/guide-delivery", () => ({ ANOTHER_DELIVERY: "another delivery is sending", deliverPaidGuide: (...a: unknown[]) => deliverPaidGuide(...a) }));
 
@@ -94,6 +96,7 @@ beforeEach(() => {
   createPatrolLeader.mockResolvedValue({ leader: {}, token: "PT-1", giftCodes: ["GP-1", "GP-2", "GP-3"] });
   sendPatrolReceipt.mockResolvedValue({ sent: true, id: "msg_1" });
   sendBookOrderNotice.mockResolvedValue({ sent: true, id: "msg_2" });
+  creditSale.mockResolvedValue("nobody");
   deliverPaidGuide.mockResolvedValue({ ok: true, nameFallback: false });
   noticeClaims.clear();
   noticesSent.clear();
@@ -352,6 +355,7 @@ describe("a paid book order reaches Ray, since nothing prints by itself yet", ()
     data: {
       object: session({
         amount_total: 2998,
+        payment_status: "paid",
         metadata: { channel: "retail", sku: "PUEN-CB-001", quantity: "2" },
         collected_information: {
           shipping_details: {
@@ -362,6 +366,46 @@ describe("a paid book order reaches Ray, since nothing prints by itself yet", ()
         ...over,
       }),
     },
+  });
+
+  it("credits the sale once to whoever brought it, after the order is saved", async () => {
+    stripeMock.webhooks.constructEvent.mockReturnValue(bookOrder({ metadata: { channel: "retail", sku: "PUEN-CB-001", quantity: "2", church_code: "ABCDEFGH" } }));
+    expect((await post()).status).toBe(200);
+    expect(creditSale).toHaveBeenCalledTimes(1);
+    expect(creditSale.mock.calls[0][0]).toMatchObject({ id: "cs_test_webhook_1", metadata: expect.objectContaining({ church_code: "ABCDEFGH" }) });
+  });
+
+  it("asks Stripe to retry when a credit failed for now, and tells Ray", async () => {
+    creditSale.mockResolvedValue("failed");
+    stripeMock.webhooks.constructEvent.mockReturnValue(bookOrder());
+    expect((await post()).status).not.toBe(200);
+    expect(alertFailure).toHaveBeenCalledWith("Paid order not yet credited to its church or sharer; Stripe will retry", { session: "cs_test_webhook_1" });
+  });
+
+  it("does not retry an order that can never be credited, but tells Ray", async () => {
+    creditSale.mockResolvedValue("invalid");
+    stripeMock.webhooks.constructEvent.mockReturnValue(bookOrder());
+    expect((await post()).status).toBe(200);
+    expect(alertFailure).toHaveBeenCalledWith("Paid order cannot be credited: its quantity is not readable", { session: "cs_test_webhook_1" });
+  });
+
+  it("credits only a session that is paid", async () => {
+    stripeMock.webhooks.constructEvent.mockReturnValue(bookOrder({ payment_status: "unpaid" }));
+    await post();
+    expect(creditSale).not.toHaveBeenCalled();
+  });
+
+  it("credits nothing for an order that was not saved", async () => {
+    recordOrder.mockResolvedValueOnce({ ok: false, skipped: true });
+    stripeMock.webhooks.constructEvent.mockReturnValue(bookOrder());
+    await post();
+    expect(creditSale).not.toHaveBeenCalled();
+  });
+
+  it("credits nothing for a book that is not on sale", async () => {
+    stripeMock.webhooks.constructEvent.mockReturnValue(bookOrder({ metadata: { channel: "retail", sku: "PUEN-XX-999", quantity: "1" } }));
+    await post();
+    expect(creditSale).not.toHaveBeenCalled();
   });
 
   it("emails Ray the copies, the buyer and where to ship", async () => {
