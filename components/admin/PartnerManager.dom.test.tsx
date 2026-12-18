@@ -89,6 +89,28 @@ describe("the church network on /admin/partners", () => {
   });
 
 
+  it("gives a church its family link to copy and its four handbills, and no other level", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const conference = partner({ id: id(5), name: "Southern California Conference", level: "conference", countries: [] });
+    mount({ parent: conference, rows: [partner({ id: id(6), name: "Grace Church", level: "church", parentId: id(5), countries: [], code: "CHURCH22" })] });
+    expect(container.textContent).toContain("Family link:");
+    await click(container.querySelector('button[aria-label="Copy the family link of Grace Church"]')!);
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/c\/CHURCH22$/));
+    const handbills = Array.from(container.querySelectorAll('a[aria-label$="handbill of Grace Church"]')).map((a) => a.getAttribute("href"));
+    expect(handbills).toEqual([
+      expect.stringMatching(/\/api\/handbill\/CHURCH22\?layout=single&ink=color$/),
+      expect.stringMatching(/\/api\/handbill\/CHURCH22\?layout=single&ink=bw$/),
+      expect.stringMatching(/\/api\/handbill\/CHURCH22\?layout=two-up&ink=color$/),
+      expect.stringMatching(/\/api\/handbill\/CHURCH22\?layout=two-up&ink=bw$/),
+    ]);
+    act(() => root.unmount());
+    container.remove();
+    mount({ parent: gc, rows: [partner()] });
+    expect(container.textContent).not.toContain("Family link:");
+    expect(container.textContent).not.toContain("Handbill:");
+  });
+
   it("at the top, offers the General Conference or a church with nothing above it", () => {
     mount({ parent: null, rows: [] });
     const options = Array.from(container.querySelectorAll("#pa-level option")).map((o) => o.textContent);

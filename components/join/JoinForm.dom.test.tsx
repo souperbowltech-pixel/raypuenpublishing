@@ -52,7 +52,10 @@ const submit = () =>
 
 describe("JoinForm", () => {
   it("sends the fields, the code and the empty honeypot, then shows the new link to copy", async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(json({ success: true, name: "Grace Church", level: "church", link: "https://puenpublishing.com/join/NEWCODE2" })));
+    const fetchMock = vi.fn(() => Promise.resolve(json({
+      success: true, name: "Grace Church", level: "church", link: "https://puenpublishing.com/c/NEWCODE2",
+      handbill: "https://puenpublishing.com/api/handbill/NEWCODE2?layout=single&ink=color",
+    })));
     vi.stubGlobal("fetch", fetchMock);
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });
@@ -68,10 +71,15 @@ describe("JoinForm", () => {
     });
     const status = container.querySelector('[role="status"]')!;
     expect(status.textContent).toContain("Grace Church is registered.");
-    expect(status.textContent).toContain("https://puenpublishing.com/join/NEWCODE2");
+    expect(status.textContent).toContain("https://puenpublishing.com/c/NEWCODE2");
+    // A church is told its link is for families, and gets its handbill.
+    expect(status.textContent).toContain("own link for families");
+    const download = Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "here")!;
+    expect(download.getAttribute("href")).toBe("https://puenpublishing.com/api/handbill/NEWCODE2?layout=single&ink=color");
+    expect(status.textContent).toContain("once your church is confirmed");
 
     await act(async () => { Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Copy link")!.click(); });
-    expect(writeText).toHaveBeenCalledWith("https://puenpublishing.com/join/NEWCODE2");
+    expect(writeText).toHaveBeenCalledWith("https://puenpublishing.com/c/NEWCODE2");
     expect(container.textContent).toContain("Copied.");
   });
 

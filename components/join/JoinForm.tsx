@@ -19,7 +19,7 @@ const REQUIRED: [Field, string][] = [
 const SUBMIT_TIMEOUT_MS = 30_000;
 
 type FormError = { field: Field | null; message: string };
-type Done = { name: string; link: string };
+type Done = { name: string; link: string; handbill: string | null };
 
 /**
  * The sign up form on /join/<code>. It posts to /api/join, which places the
@@ -68,10 +68,10 @@ export function JoinForm({ code, level }: { code: string; level: PartnerLevel })
         body: JSON.stringify({ ...fields, code, website }),
         signal: timeoutSignal(SUBMIT_TIMEOUT_MS),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: unknown; field?: unknown; name?: unknown; link?: unknown };
+      const data = (await res.json().catch(() => ({}))) as { error?: unknown; field?: unknown; name?: unknown; link?: unknown; handbill?: unknown };
       if (res.ok) {
         if (typeof data.link === "string" && typeof data.name === "string") {
-          setDone({ name: data.name, link: data.link });
+          setDone({ name: data.name, link: data.link, handbill: typeof data.handbill === "string" ? data.handbill : null });
         } else {
           // The honeypot answer carries no link; a person never sees this.
           setError({ field: null, message: "We could not complete your sign up. Please try again." });
@@ -110,7 +110,11 @@ export function JoinForm({ code, level }: { code: string; level: PartnerLevel })
         <h2 ref={thanks} tabIndex={-1} className="font-display text-2xl font-bold text-ink focus:outline-none">
           {done.name} is registered.
         </h2>
-        <p className="mt-3 text-ink-soft">This is your own link. Send it to the bodies under you; each one that signs up through it is placed under you.</p>
+        <p className="mt-3 text-ink-soft">
+          {level === "church"
+            ? "This is your church's own link for families. Share it with them; each family that comes through it is counted for your church."
+            : "This is your own link. Send it to the bodies under you; each one that signs up through it is placed under you."}
+        </p>
         <p className="mt-4 break-all rounded-xl bg-ink/5 p-4 font-mono text-sm text-ink">{done.link}</p>
         <button type="button" onClick={() => copy(done.link)} className="btn-primary mt-4 inline-flex min-h-11">
           Copy link
@@ -118,6 +122,12 @@ export function JoinForm({ code, level }: { code: string; level: PartnerLevel })
         <p aria-live="polite" className="mt-2 text-sm text-ink-soft">
           {copied === "yes" ? "Copied." : copied === "failed" ? "Could not copy. Please select the link and copy it by hand." : ""}
         </p>
+        {done.handbill && (
+          <p className="mt-4 text-sm text-ink-soft">
+            Your print-ready handbill, with this link as its QR code, can be downloaded{" "}
+            <a href={done.handbill} className="font-semibold text-ink underline">here</a> once your church is confirmed.
+          </p>
+        )}
         <p className="mt-4 text-sm text-ink-soft">We also emailed this link to the address you gave. Your registration is saved as pending until it is confirmed.</p>
       </div>
     );

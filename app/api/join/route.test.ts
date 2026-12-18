@@ -75,9 +75,20 @@ describe("POST /api/join", () => {
       level: "church", parentId: ID, status: "pending",
       confirm: { tokenHash: expect.stringMatching(/^[0-9a-f]{64}$/), expiresAt: expect.any(String) },
     });
-    expect(data).toEqual({ success: true, name: "Grace Church", level: "church", link: expect.stringMatching(/\/join\/NEWCODE2$/) });
+    // A church's own link is its family link, with its handbill.
+    expect(data).toEqual({
+      success: true, name: "Grace Church", level: "church", link: expect.stringMatching(/\/c\/NEWCODE2$/),
+      handbill: expect.stringMatching(/\/api\/handbill\/NEWCODE2\?layout=single&ink=color$/),
+    });
     // The body above's address is used only for its email, never answered.
     expect(JSON.stringify(data)).not.toContain("office@socal.example");
+  });
+
+  it("gives a Conference its sign up link for churches, with no handbill", async () => {
+    byCode.mockResolvedValue({ id: ID, name: "Pacific Union", level: "union", status: "confirmed", contactEmail: null });
+    const { data } = await post({ ...valid, name: "Southern California Conference" });
+    expect(data.link).toMatch(/\/join\/NEWCODE2$/);
+    expect(data).not.toHaveProperty("handbill");
   });
 
   it("never lets the visitor choose the level or the parent", async () => {
@@ -93,7 +104,8 @@ describe("POST /api/join", () => {
     expect(toContact).toMatchObject({ to: "pastor.john@church.example", idempotencyKey: `join-link-${NEW_ID}` });
     // The free-text name never reaches a stranger's subject line.
     expect(toContact.subject).toBe("Your Puen Publishing church network link");
-    expect(toContact.text).toContain("/join/NEWCODE2");
+    expect(toContact.text).toContain("/c/NEWCODE2");
+    expect(toContact.text).toContain("/api/handbill/NEWCODE2");
     expect(toRay).toMatchObject({ to: "ray@puen.example", replyTo: "pastor.john@church.example", idempotencyKey: `join-notice-${NEW_ID}` });
   });
 

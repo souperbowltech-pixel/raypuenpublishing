@@ -53,18 +53,24 @@ export function validateSignup(body: Record<string, unknown>, level: PartnerLeve
   return checked;
 }
 
-/** The email that carries a new body's own link. Plain text, read on any mail app. */
-export function signupEmailText(input: { name: string; level: PartnerLevel; ownerName: string; link: string }): string {
+/**
+ * The email that carries a new body's own link. Plain text, read on any mail app.
+ * A church's link is its family link, and `handbill` is where its print-ready handbill is.
+ */
+export function signupEmailText(input: { name: string; level: PartnerLevel; ownerName: string; link: string; handbill?: string }): string {
   const next = CHILD_LEVEL[input.level];
   return [
     `${input.name} is now registered as a ${LEVEL_LABEL[input.level]} under ${input.ownerName} in the Puen Publishing church network.`,
     "",
-    "Your own link:",
+    next ? "Your own link:" : "Your church's own link for families:",
     input.link,
     "",
     next
       ? `Send this link to each ${LEVEL_LABEL[next]} under you. Each one that signs up through it is placed under ${input.name}.`
-      : "Keep this link. It will be used for your families in a later step.",
+      : `Share it with your families. Each family that comes through it is counted for ${input.name}.`,
+    ...(!next && input.handbill
+      ? ["", "Your print-ready handbill, with this link as its QR code, can be downloaded here once your church is confirmed:", input.handbill]
+      : []),
     "",
     "Your registration is saved as pending until it is confirmed.",
   ].join("\n");

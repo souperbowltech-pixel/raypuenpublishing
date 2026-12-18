@@ -74,9 +74,16 @@ describe("emails", () => {
     expect(text).toContain("Send this link to each Church or school under you");
   });
 
-  it("tells a church its link is kept for families, not passed down", () => {
-    const text = signupEmailText({ name: "Grace Church", level: "church", ownerName: "Southern California Conference", link: "x" });
-    expect(text).toContain("for your families");
+  it("gives a church its family link and its handbill, not a link to pass down", () => {
+    const text = signupEmailText({
+      name: "Grace Church", level: "church", ownerName: "Southern California Conference",
+      link: "https://puenpublishing.com/c/ABCDEFGH", handbill: "https://puenpublishing.com/api/handbill/ABCDEFGH",
+    });
+    expect(text).toContain("Your church's own link for families:");
+    expect(text).toContain("https://puenpublishing.com/c/ABCDEFGH");
+    expect(text).toContain("counted for Grace Church");
+    expect(text).toContain("https://puenpublishing.com/api/handbill/ABCDEFGH");
+    expect(text).toContain("once your church is confirmed");
     expect(text).not.toContain("Send this link");
   });
 
