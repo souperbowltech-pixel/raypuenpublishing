@@ -75,6 +75,8 @@ const READ_CHECKS: [string, string, string][] = [
   ["partnersStatus", "partners", "status"],
   ["partnersConfirm", "partners", "confirm_token_hash"],
   ["churchFamilies", "campaign_votes", "partner_id"],
+  ["sharersTable", "sharers", "id"],
+  ["voteSharer", "campaign_votes", "sharer_id"],
   // Private review copies and paid Guide codes (migration 20261114).
   ["libraryGrantsTable", "library_grants", "id"],
   // The shared rate limit (migration 20261115). Without it limits quietly fall

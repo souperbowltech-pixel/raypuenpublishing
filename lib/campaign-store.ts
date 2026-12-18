@@ -53,6 +53,16 @@ export async function setVoteChurch(voteId: string, partnerId: string): Promise<
     return true;
   } catch { console.error("[campaign] church credit failed"); return false; }
 }
+/** Credits a kit request to the sharer whose link the family came through. Only the first sharer counts. */
+export async function setVoteSharer(voteId: string, sharerId: string): Promise<boolean> {
+  const client = db();
+  if (!client) return false;
+  try {
+    const { error } = await client.from("campaign_votes").update({ sharer_id: sharerId }).eq("id", voteId).is("sharer_id", null);
+    if (error) { console.error("[campaign] sharer credit failed", error.code); return false; }
+    return true;
+  } catch { console.error("[campaign] sharer credit failed"); return false; }
+}
 export interface CampaignVote {
   id: string; createdAt: string; character: Character; firstName: string; email: string;
   source: string; phone: string | null; answer: string | null; marketingConsent: boolean;

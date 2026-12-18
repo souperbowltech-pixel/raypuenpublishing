@@ -226,6 +226,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           "partnersConfirm",
           // Families credited to a church.
           "churchFamilies",
+          // Personal share links.
+          "sharersTable", "voteSharer",
         ].sort()
       );
     });

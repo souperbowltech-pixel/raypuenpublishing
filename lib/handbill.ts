@@ -79,7 +79,7 @@ export function fitText(text: string, font: PDFFont, size: number, maxWidth: num
 }
 
 function drawSlot(page: PDFPage, slot: Slot, qr: Awaited<ReturnType<PDFDocument["embedPng"]>>, input: {
-  printUrl: string; churchName: string; ink: HandbillInk; bold: PDFFont; regular: PDFFont;
+  printUrl: string; sharedBy: string; ink: HandbillInk; bold: PDFFont; regular: PDFFont;
 }) {
   const height = page.getHeight();
   const white = rgb(1, 1, 1);
@@ -95,16 +95,19 @@ function drawSlot(page: PDFPage, slot: Slot, qr: Awaited<ReturnType<PDFDocument[
   const urlSize = Math.max(url.size * 0.7, Math.min(url.size, url.size * (url.clearRight - url.x - 4) / input.bold.widthOfTextAtSize(input.printUrl, url.size)));
   page.drawText(input.printUrl, { x: url.x, y: height - url.baseline, size: urlSize, font: input.bold, color: URL_COLOR[input.ink] });
 
-  const name = drawable(input.churchName, input.regular);
+  const name = drawable(input.sharedBy, input.regular);
   if (name) {
     const line = fitText(`Shared by ${name}`, input.regular, sharedBy.size, sharedBy.maxWidth);
     page.drawText(line, { x: url.x, y: height - sharedBy.baseline, size: sharedBy.size, font: input.regular, color: SOFT_COLOR[input.ink] });
   }
 }
 
-/** The finished handbill as PDF bytes. `template` is the matching file from HANDBILL_TEMPLATES. */
+/**
+ * The finished handbill as PDF bytes. `template` is the matching file from
+ * HANDBILL_TEMPLATES; `sharedBy` is the church's or the sharer's name.
+ */
 export async function buildHandbill(input: {
-  template: Uint8Array; layout: HandbillLayout; ink: HandbillInk; link: string; printUrl: string; churchName: string;
+  template: Uint8Array; layout: HandbillLayout; ink: HandbillInk; link: string; printUrl: string; sharedBy: string;
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(input.template);
   const page = pdf.getPage(0);
@@ -113,8 +116,9 @@ export async function buildHandbill(input: {
   const png = await QRCode.toBuffer(input.link, { errorCorrectionLevel: "M", margin: 1, width: 600, color: { dark: "#000000", light: "#ffffff" } });
   const qr = await pdf.embedPng(png);
   for (const slot of HANDBILL_SLOTS[input.layout]) {
-    drawSlot(page, slot, qr, { printUrl: input.printUrl, churchName: input.churchName, ink: input.ink, bold, regular });
+    drawSlot(page, slot, qr, { printUrl: input.printUrl, sharedBy: input.sharedBy, ink: input.ink, bold, regular });
   }
-  pdf.setTitle(`Puen Publishing handbill: ${drawable(input.churchName, regular) || "church"}`);
+  const named = drawable(input.sharedBy, regular);
+  pdf.setTitle(named ? `Puen Publishing handbill: ${named}` : "Puen Publishing handbill");
   return pdf.save();
 }

@@ -6,12 +6,6 @@ import { getSiteOrigin } from "@/lib/site";
  * remembers the church is in lib/church-cookie.ts, on the server only.
  */
 
-/**
- * Visits to /c/<code> per connection per minute. High on purpose: a whole
- * congregation may scan the handbill on one church Wi-Fi at once, and each
- * visit costs one indexed lookup.
- */
-export const CHURCH_VISITS_PER_MINUTE = 600;
 /** Handbill downloads per connection per minute. Each one builds a PDF. */
 export const HANDBILLS_PER_MINUTE = 10;
 
