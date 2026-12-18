@@ -15,8 +15,8 @@ declare
   far_from timestamptz := '2099-03-01T00:00:00Z';
   far_to timestamptz := '2099-04-01T00:00:00Z';
 begin
-  insert into sharers (code, name, email, confirmed_at) values ('CHKBIAA2', 'Check Bringer', 'check.bringer@example.invalid', now()) returning id into s;
-  insert into partners (name, level, code, status, brought_in_by) values ('Check Brought Church', 'church', 'CHKBIAA3', 'pending', s) returning id into ch;
+  insert into sharers (code, name, email, confirmed_at) values ('CHKBXAA2', 'Check Bringer', 'check.bringer@example.invalid', now()) returning id into s;
+  insert into partners (name, level, code, status, brought_in_by) values ('Check Brought Church', 'church', 'CHKBXAA3', 'pending', s) returning id into ch;
 
   -- (a) the admin list shows who brought the church in
   select * into r from list_partners(null, null, null, 200) where id = ch;
