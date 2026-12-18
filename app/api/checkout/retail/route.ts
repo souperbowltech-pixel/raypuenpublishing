@@ -4,6 +4,8 @@ import { PRINTED_BOOKS, findPrintedBook } from "@/lib/checkout";
 import { publisherBrand } from "@/lib/book";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { getSiteOrigin } from "@/lib/site";
+import { CHURCH_COOKIE, SHARER_COOKIE } from "@/lib/church-cookie";
+import { readReferralCookie } from "@/lib/referral-cookie";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +55,11 @@ export async function POST(request: NextRequest) {
     }
 
     const origin = getSiteOrigin();
+    // Who brought this family (a church link, a sharer's link), so the sale can
+    // be credited (lib/credit-sale.ts). Only the format is checked here; the
+    // webhook looks each code up again.
+    const churchCode = readReferralCookie(request.cookies?.get(CHURCH_COOKIE)?.value);
+    const sharerCode = readReferralCookie(request.cookies?.get(SHARER_COOKIE)?.value);
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
@@ -80,6 +87,8 @@ export async function POST(request: NextRequest) {
         channel: "retail",
         sku: book.sku,
         quantity: quantity.toString(),
+        ...(churchCode ? { church_code: churchCode } : {}),
+        ...(sharerCode ? { sharer_code: sharerCode } : {}),
       },
       // Legal credit line, shown to the customer on the Stripe Checkout page.
       custom_text: {

@@ -53,9 +53,9 @@ async function creditReferral(req: NextRequest, voteId: string) {
         // The family's own church link decides its church. Only a family that came
         // through no church link at all takes its sharer's church; a church link
         // that cannot be read right now must not be replaced by another church.
-        const churchId = churchCode
-          ? church && church !== "missing" && church.level === "church" ? church.id : null
-          : found?.churchId ?? null;
+        const ownChurch = church && church !== "missing" && church.level === "church" ? church.id : null;
+        // A church link that names no church counts as none; one that cannot be read now counts as unknown.
+        const churchId = ownChurch ?? (churchCode && church === null ? null : found?.churchId ?? null);
         await Promise.all([
           found ? setVoteSharer(voteId, found.id) : null,
           churchId ? setVoteChurch(voteId, churchId) : null,

@@ -228,6 +228,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           "churchFamilies",
           // Personal share links.
           "sharersTable", "voteSharer",
+          // Sale credits and Ray's rates.
+          "creditRatesTable", "saleCreditsTable",
         ].sort()
       );
     });

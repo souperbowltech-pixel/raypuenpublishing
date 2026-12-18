@@ -8,6 +8,7 @@ vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => ({ ok: allowed, retr
 vi.mock("@/lib/supabase", () => ({ supabase: null }));
 
 const store = await import("@/lib/partner-store");
+const credits = await import("@/lib/credit-store");
 const create = vi.spyOn(store, "createPartner");
 const update = vi.spyOn(store, "updatePartner");
 const remove = vi.spyOn(store, "deletePartner");
@@ -209,6 +210,36 @@ describe("confirm", () => {
     signedIn = false;
     expect((await post({ action: "confirm", id: ID })).status).toBe(401);
     expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("rates", () => {
+  it("saves all five rates from dollars, empty meaning not set", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const save = vi.spyOn(credits, "setRates").mockResolvedValue(true);
+    const res = await post({ action: "rates", rates: { church: "2.50", conference: "0.5", union: "$0.10", top: "0.10", sharer: "" } });
+    expect(res.status).toBe(200);
+    expect(save).toHaveBeenCalledWith({ church: 250, conference: 50, union: 10, top: 10, sharer: null });
+  });
+
+  it("names the rate that is not a rate, and saves nothing", async () => {
+    const save = vi.spyOn(credits, "setRates").mockResolvedValue(true);
+    const res = await post({ action: "rates", rates: { church: "two", conference: "", union: "", top: "", sharer: "" } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).field).toBe("church");
+    expect((await post({ action: "rates", rates: "2.50" })).status).toBe(400);
+    // A missing rate is refused, never saved as "not set".
+    expect((await post({ action: "rates", rates: {} })).status).toBe(400);
+    expect((await post({ action: "rates", rates: { church: "2.50" } })).status).toBe(400);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 when the rates cannot be saved, and 401 when not signed in", async () => {
+    vi.spyOn(credits, "setRates").mockResolvedValue(false);
+    const all = { church: "", conference: "", union: "", top: "", sharer: "" };
+    expect((await post({ action: "rates", rates: all })).status).toBe(503);
+    signedIn = false;
+    expect((await post({ action: "rates", rates: all })).status).toBe(401);
   });
 });
 

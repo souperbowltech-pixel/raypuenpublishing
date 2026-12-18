@@ -83,11 +83,14 @@ describe("public campaign routes", () => {
     expect(setSharer).toHaveBeenCalledWith(id, "s2"); expect(setChurch).not.toHaveBeenCalled();
   });
   it("never gives the sharer's church to a family whose own church link cannot be read right now", async () => {
-    for (const answer of [null, "missing"]) {
-      setChurch.mockClear(); byCode.mockResolvedValueOnce(answer);
-      await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH; puen_sharer=SHARE234" }));
-      expect(setSharer).toHaveBeenCalledWith(id, "s1"); expect(setChurch).not.toHaveBeenCalled();
-    }
+    byCode.mockResolvedValueOnce(null);
+    await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH; puen_sharer=SHARE234" }));
+    expect(setSharer).toHaveBeenCalledWith(id, "s1"); expect(setChurch).not.toHaveBeenCalled();
+  });
+  it("treats a church link that names no church as none, so the sharer's church counts", async () => {
+    byCode.mockResolvedValueOnce("missing");
+    await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH; puen_sharer=SHARE234" }));
+    expect(setChurch).toHaveBeenCalledWith(id, "c9");
   });
   it("keeps the request when the sharer lookup throws", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {}); sharerCode.mockRejectedValueOnce(new Error("down"));

@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 describe("GET /c/<code>", () => {
-  it("remembers a church for a year, then sends the family to the free kit", async () => {
+  it("remembers a church for 30 days, then sends the family to the free kit", async () => {
     const res = await visit("abcd%20efgh");
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("https://puenpublishing.com/welcome?ref=church");
@@ -28,7 +28,8 @@ describe("GET /c/<code>", () => {
     expect(cookie).toContain("puen_church=ABCDEFGH");
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=lax/i);
-    expect(cookie).toContain(`Max-Age=${365 * 24 * 60 * 60}`);
+    // A sale credits only a link followed in the last 30 days (cookie stuffing guard, N6).
+    expect(cookie).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
   });
 
   it("keeps the first church a family came through, while it is still a church", async () => {

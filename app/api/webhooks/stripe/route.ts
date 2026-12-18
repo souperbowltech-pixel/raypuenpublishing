@@ -3,6 +3,7 @@ import { stripe } from "@/lib/stripe";
 import { addSubscriberToMailerLite } from "@/lib/mailerlite";
 import { updateScoutAsync } from "@/lib/scout-store";
 import { recordOrder, markOrder, claimOrderNotice, markOrderNoticeSent, releaseOrderNotice } from "@/lib/orders";
+import { creditSale } from "@/lib/credit-sale";
 import { printedBookBySku, type PrintedBook } from "@/lib/checkout";
 import { alertFailure } from "@/lib/alerts";
 import { isProduction } from "@/lib/supabase";
@@ -94,6 +95,18 @@ export async function POST(req: NextRequest) {
         await alertFailure("Paid session not recognised: no order email was sent", { session: session.id });
       } else if (!(await sendBookNoticeOnce(session, book, customerName, customerEmail, recorded.ok))) {
         retryNeeded = true;
+      }
+      // 1c. Credit the church line and the sharer who brought the order.
+      if (book && recorded.ok && session.payment_status === "paid") {
+        const credited = await creditSale(session);
+        if (credited === "failed") {
+          // A lookup or save that failed for now: Stripe retries, and the
+          // credit is written once (one row per order and role).
+          retryNeeded = true;
+          await alertFailure("Paid order not yet credited to its church or sharer; Stripe will retry", { session: session.id });
+        } else if (credited === "invalid") {
+          await alertFailure("Paid order cannot be credited: its quantity is not readable", { session: session.id });
+        }
       }
     }
 
