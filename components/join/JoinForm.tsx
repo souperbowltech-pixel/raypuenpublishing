@@ -15,7 +15,7 @@ const REQUIRED: [Field, string][] = [
   ["contactEmail", "Please enter an email address, so we can send you your own link."],
 ];
 
-/** The server saves, then sends two emails (8 s each, side by side). Past this the sign up may still have arrived. */
+/** The server saves, then sends up to three emails (8 s each, side by side). Past this the sign up may still have arrived. */
 const SUBMIT_TIMEOUT_MS = 30_000;
 
 type FormError = { field: Field | null; message: string };

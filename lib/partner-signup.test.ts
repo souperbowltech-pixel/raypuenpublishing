@@ -81,9 +81,15 @@ describe("emails", () => {
   });
 
   it("gives Ray the new body without its email address", () => {
-    const text = signupNoticeText({ name: "Grace Church", level: "church", ownerName: "Southern California Conference", contactName: "Pastor John" });
+    const text = signupNoticeText({ name: "Grace Church", level: "church", ownerName: "Southern California Conference", contactName: "Pastor John", ownerAsked: false });
     expect(text).toContain("A new Church or school signed up through the link of Southern California Conference");
     expect(text).toContain("Pastor John");
     expect(text).not.toContain("@");
+    expect(text).toContain("Please confirm it on that page");
+  });
+
+  it("tells Ray when the body above was asked to confirm", () => {
+    const text = signupNoticeText({ name: "Grace Church", level: "church", ownerName: "Southern California Conference", contactName: "Pastor John", ownerAsked: true });
+    expect(text).toContain("Southern California Conference was emailed to confirm it");
   });
 });

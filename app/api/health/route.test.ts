@@ -222,6 +222,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           // The church network records.
           "partnersStatus",
           "partnersTable",
+          // Its one click confirm.
+          "partnersConfirm",
         ].sort()
       );
     });

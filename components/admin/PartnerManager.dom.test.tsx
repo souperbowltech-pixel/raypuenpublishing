@@ -208,6 +208,29 @@ describe("the church network on /admin/partners", () => {
     expect(container.querySelector('[role="alert"]')!.textContent).toContain("Could not reach the site");
   });
 
+  it("confirms a pending body in one click, once however fast it is pressed, and offers no Confirm on a confirmed one", async () => {
+    let finish: (r: Response) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount({ parent: gc, rows: [partner({ status: "pending" }), partner({ id: id(2), name: "Inter-European Division" })] });
+    const confirms = container.querySelectorAll('button[aria-label^="Confirm "]');
+    expect(confirms).toHaveLength(1);
+    expect(confirms[0].getAttribute("aria-label")).toBe("Confirm North American Division");
+    await act(async () => { (confirms[0] as HTMLElement).click(); (confirms[0] as HTMLElement).click(); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sent(fetchMock)).toEqual({ action: "confirm", id: id(1) });
+    await act(async () => { finish(json({ ok: true, already: false })); });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("says why a confirm failed and keeps the body pending", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "The church network list cannot be reached right now." }, 503)));
+    mount({ parent: gc, rows: [partner({ status: "pending" })] });
+    await click(container.querySelector('button[aria-label="Confirm North American Division"]')!);
+    expect(container.querySelector('[role="alert"]')!.textContent).toContain("cannot be reached");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("sends one removal however fast Remove is pressed twice", async () => {
     let finish: (r: Response) => void = () => {};
     const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));

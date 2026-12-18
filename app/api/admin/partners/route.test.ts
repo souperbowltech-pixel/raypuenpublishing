@@ -13,6 +13,7 @@ const update = vi.spyOn(store, "updatePartner");
 const remove = vi.spyOn(store, "deletePartner");
 const level = vi.spyOn(store, "partnerLevel");
 const search = vi.spyOn(store, "searchPartners");
+const confirm = vi.spyOn(store, "confirmPartner");
 const { POST } = await import("./route");
 
 const url = "https://books.example/api/admin/partners";
@@ -31,6 +32,7 @@ beforeEach(() => {
   remove.mockReset().mockResolvedValue({ ok: true });
   level.mockReset().mockResolvedValue("church");
   search.mockReset().mockResolvedValue([]);
+  confirm.mockReset().mockResolvedValue("confirmed");
 });
 
 const writes = () => create.mock.calls.length + update.mock.calls.length + remove.mock.calls.length + level.mock.calls.length + search.mock.calls.length;
@@ -182,6 +184,31 @@ describe("delete", () => {
     expect((await post({ action: "delete", id: ID })).status).toBe(404);
     remove.mockResolvedValueOnce({ ok: false, reason: "unavailable" });
     expect((await post({ action: "delete", id: ID })).status).toBe(503);
+  });
+});
+
+describe("confirm", () => {
+  it("confirms a pending body by its id", async () => {
+    const res = await post({ action: "confirm", id: ID });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, already: false });
+    expect(confirm).toHaveBeenCalledWith({ id: ID });
+  });
+
+  it("treats one already confirmed as done, and refuses a bad id, a removed body and a database outage", async () => {
+    confirm.mockResolvedValueOnce("already");
+    expect(await (await post({ action: "confirm", id: ID })).json()).toEqual({ ok: true, already: true });
+    expect((await post({ action: "confirm", id: "nope" })).status).toBe(400);
+    confirm.mockResolvedValueOnce("missing");
+    expect((await post({ action: "confirm", id: ID })).status).toBe(404);
+    confirm.mockResolvedValueOnce("unavailable");
+    expect((await post({ action: "confirm", id: ID })).status).toBe(503);
+  });
+
+  it("refuses anyone not signed in", async () => {
+    signedIn = false;
+    expect((await post({ action: "confirm", id: ID })).status).toBe(401);
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 

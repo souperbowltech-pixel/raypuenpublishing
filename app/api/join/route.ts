@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LEVEL_LABEL } from "@/lib/partners";
 import { LOOKUPS_PER_MINUTE, joinLevel, joinUrl, parseJoinCode, signupEmailText, signupNoticeText, validateSignup } from "@/lib/partner-signup";
+import { CONFIRM_SUBJECT, confirmEmailText, confirmExpiry, confirmUrl, hashConfirmToken, newConfirmToken } from "@/lib/partner-confirm";
 import { createPartner, partnerByCode } from "@/lib/partner-store";
 import { isLikelyBot } from "@/lib/school-requests";
 import { emailConfigured, redactEmail, sendEmail } from "@/lib/email";
@@ -29,6 +30,11 @@ const SIGNUPS_PER_PENDING_LINK_PER_DAY = 5;
 const SIGNUPS_PER_ADDRESS_PER_DAY = 3;
 /** All sign ups across the site per day: a ceiling for Ray's inbox and the email plan, whatever else is got around. */
 const SIGNUPS_PER_DAY = 200;
+/**
+ * Confirm requests to one address per day. Several bodies may share an office
+ * address, and each email carries a name a visitor typed; past this, Ray confirms.
+ */
+const CONFIRM_REQUESTS_PER_ADDRESS_PER_DAY = 10;
 
 const NOT_A_LINK = "This sign up link is not valid. Please check it with the person who sent it to you.";
 const FOR_FAMILIES = "This is a church's own link. It is for families, and nothing can register under it here.";
@@ -91,7 +97,20 @@ export async function POST(req: NextRequest) {
   const sitewide = await rateLimit("join-global", SIGNUPS_PER_DAY, DAY_MS, { whenUnavailable: "refuse" });
   if (!sitewide.ok) return tooMany(sitewide.retryAfter);
 
-  const created = await createPartner({ ...parsed.value, level, parentId: owner.id, status: "pending" });
+  // Only a confirmed body above can vouch for a newcomer, and only by email; otherwise Ray confirms.
+  let askOwner = emailConfigured() && owner.status === "confirmed" && Boolean(owner.contactEmail);
+  if (askOwner) {
+    const perOwner = await rateLimit(
+      `join-confirm-to:${owner.contactEmail!.toLowerCase()}`, CONFIRM_REQUESTS_PER_ADDRESS_PER_DAY, DAY_MS, { whenUnavailable: "refuse" }
+    );
+    askOwner = perOwner.ok;
+  }
+  // A token is made only when someone will hold it: no live credential sits unused.
+  const token = askOwner ? newConfirmToken() : null;
+  const created = await createPartner({
+    ...parsed.value, level, parentId: owner.id, status: "pending",
+    ...(token ? { confirm: { tokenHash: hashConfirmToken(token), expiresAt: confirmExpiry() } } : {}),
+  });
   if (!created.ok) {
     if (created.reason === "duplicate") {
       return NextResponse.json({
@@ -108,7 +127,7 @@ export async function POST(req: NextRequest) {
   // The body is saved and its link is on screen, so the emails are best effort:
   // a failure must not turn a sign up into an error that invites a duplicate.
   if (emailConfigured()) {
-    const [toContact, toRay] = await Promise.allSettled([
+    const [toContact, toRay, toOwner] = await Promise.allSettled([
       sendEmail({
         to: contactEmail,
         // A fixed subject: the free-text name stays out of the line a stranger's inbox shows first.
@@ -120,17 +139,33 @@ export async function POST(req: NextRequest) {
       sendEmail({
         to: approvalRecipient(),
         subject: `New ${LEVEL_LABEL[level]} signed up: ${parsed.value.name}`,
-        text: signupNoticeText({ name: parsed.value.name, level, ownerName: owner.name, contactName: parsed.value.contactName! }),
+        text: signupNoticeText({
+          name: parsed.value.name, level, ownerName: owner.name, contactName: parsed.value.contactName!, ownerAsked: askOwner,
+        }),
         replyTo: contactEmail,
         fromName: "Puen Publishing",
         idempotencyKey: `join-notice-${created.id}`,
       }),
+      token
+        ? sendEmail({
+          to: owner.contactEmail!,
+          subject: CONFIRM_SUBJECT,
+          text: confirmEmailText({ name: parsed.value.name, level, ownerName: owner.name, link: confirmUrl(token) }),
+          // A doubt about the newcomer must reach Ray, never the newcomer's own (typed) address.
+          replyTo: approvalRecipient(),
+          fromName: "Puen Publishing",
+          idempotencyKey: `join-confirm-${created.id}`,
+        })
+        : Promise.resolve({ sent: true as const }),
     ]);
     if (toContact.status === "rejected" || !toContact.value.sent) {
       console.warn("[join] link email not sent", toContact.status === "fulfilled" && !toContact.value.sent ? toContact.value.reason : "threw", redactEmail(contactEmail));
     }
     if (toRay.status === "rejected" || !toRay.value.sent) {
       console.warn("[join] notice to Ray not sent", toRay.status === "fulfilled" && !toRay.value.sent ? toRay.value.reason : "threw");
+    }
+    if (toOwner.status === "rejected" || !toOwner.value.sent) {
+      console.warn("[join] confirm request not sent", toOwner.status === "fulfilled" && !toOwner.value.sent ? toOwner.value.reason : "threw");
     }
   }
 

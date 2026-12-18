@@ -73,6 +73,7 @@ const READ_CHECKS: [string, string, string][] = [
   ["partnersTable", "partners", "id"],
   // Sign up links (migration 20261216): status marks bodies that signed themselves up.
   ["partnersStatus", "partners", "status"],
+  ["partnersConfirm", "partners", "confirm_token_hash"],
   // Private review copies and paid Guide codes (migration 20261114).
   ["libraryGrantsTable", "library_grants", "id"],
   // The shared rate limit (migration 20261115). Without it limits quietly fall

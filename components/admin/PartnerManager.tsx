@@ -62,6 +62,40 @@ function JoinLink({ row }: { row: Partner }) {
   );
 }
 
+/** Ray's one click confirm of a pending body. Already confirmed or removed meanwhile just refreshes the list. */
+function ConfirmPending({ row }: { row: Partner }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const sending = useRef(false);
+
+  async function confirm() {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const { ok, status, data } = await postJson({ action: "confirm", id: row.id });
+      if (ok || status === 404) router.refresh();
+      else setProblem(typeof data.error === "string" && data.error ? data.error : "That could not be confirmed. Please try again.");
+    } catch {
+      setProblem(NETWORK_ERROR);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={confirm} disabled={busy} className="btn-primary min-h-11" aria-label={`Confirm ${row.name}`}>
+        {busy ? <><Spinner /> Confirming</> : "Confirm"}
+      </button>
+      {problem && <p role="alert" className="basis-full text-sm font-semibold text-clay-dark">{problem}</p>}
+    </>
+  );
+}
+
 /** Name, contact and (for a Division) countries: the same inputs when adding and editing. */
 function DetailInputs({ prefix, level, values, problem }: {
   prefix: string;
@@ -359,9 +393,12 @@ export function PartnerManager({ parent, rows, olderHref = null, newestHref = nu
                   )}
                   <JoinLink row={row} />
                 </div>
-                {editing !== row.id && (
-                  <button type="button" onClick={() => setEditing(row.id)} className="btn-secondary">Edit</button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {row.status === "pending" && <ConfirmPending row={row} />}
+                  {editing !== row.id && (
+                    <button type="button" onClick={() => setEditing(row.id)} className="btn-secondary">Edit</button>
+                  )}
+                </div>
               </div>
               {editing === row.id && <EditRow row={row} onDone={() => setEditing(null)} />}
             </li>
