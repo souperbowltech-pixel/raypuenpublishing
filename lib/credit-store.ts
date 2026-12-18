@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { CREDIT_ROLES, type Credit, type CreditRole, type Rates } from "@/lib/sale-credits";
+import { CREDIT_ROLES, type Credit, type CreditKind, type CreditRole, type Rates } from "@/lib/sale-credits";
 
 /**
  * Where sale credits and Ray's rates are kept (migration 20261221). Nothing
@@ -84,7 +84,7 @@ export async function insertCredits(stripeSessionId: string, country: string | n
 export interface CreditRow {
   id: string;
   createdAt: string;
-  role: CreditRole;
+  role: CreditKind;
   who: string | null;
   copies: number;
   amountCents: number | null;
@@ -112,9 +112,9 @@ export async function recentCredits(): Promise<CreditRow[] | null> {
     return null;
   }
   return ((data ?? []) as unknown as DbCredit[])
-    .filter((r) => (CREDIT_ROLES as readonly string[]).includes(r.role))
+    .filter((r) => (CREDIT_ROLES as readonly string[]).includes(r.role) || r.role === "stand_in")
     .map((r) => ({
-      id: r.id, createdAt: r.created_at, role: r.role as CreditRole, who: nameOf(r.partner) ?? nameOf(r.sharer),
+      id: r.id, createdAt: r.created_at, role: r.role as CreditKind, who: nameOf(r.partner) ?? nameOf(r.sharer),
       copies: r.copies, amountCents: r.amount_cents, saleNumber: r.sale_number,
     }));
 }

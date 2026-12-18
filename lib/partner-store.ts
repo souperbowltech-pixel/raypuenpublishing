@@ -30,6 +30,8 @@ type DbPartner = {
   // Missing until migration 20261216 is run.
   code?: string | null;
   status?: string | null;
+  // Missing until migration 20261223 is run.
+  brought_in_by_name?: string | null;
 };
 
 function toPartner(row: DbPartner): Partner | null {
@@ -46,6 +48,7 @@ function toPartner(row: DbPartner): Partner | null {
     childCount: Number(row.child_count ?? 0),
     code: row.code ?? "",
     status: row.status === "pending" ? "pending" : "confirmed",
+    broughtInByName: row.brought_in_by_name ?? null,
   };
 }
 
@@ -212,6 +215,50 @@ export async function pendingByToken(tokenHash: string): Promise<PendingSignup |
   return { name: row.name, level: row.level, parentName: (parent.data as { name?: string } | null)?.name ?? null };
 }
 
+/** How many churches already carry this name, anywhere in the network, for Ray's notice. Null when it cannot be read. */
+export async function churchesNamed(name: string): Promise<number | null> {
+  if (!supabase) return null;
+  const { count, error } = await supabase
+    .from("partners")
+    .select("id", { count: "exact", head: true })
+    .eq("level", "church")
+    // The whole name, letter case aside: no wildcards around it. PostgREST reads * as a
+    // wildcard and cannot escape it, so a * is dropped (a near miss is still shown to Ray).
+    .ilike("name", name.trim().replace(/[\\%_]/g, (c) => `\\${c}`).replace(/\*/g, ""));
+  if (error) {
+    console.error("[partners] name count failed", error.code, error.message);
+    return null;
+  }
+  return count ?? 0;
+}
+
+/**
+ * The confirmed sharer who brought this church in, as the one who stands in
+ * for its missing Conference. "none" when nobody did (or that sharer is gone
+ * or unconfirmed); null when it cannot be read.
+ */
+export async function standInFor(churchId: string): Promise<{ sharerId: string; email: string } | "none" | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("partners")
+    .select("brought_in_by, sharer:sharers!partners_brought_in_by_fkey(id, email, confirmed_at)")
+    .eq("id", churchId)
+    .maybeSingle();
+  if (error) {
+    // Before migration 20261223 the column and its link are missing: nobody brought it in.
+    if (error.code === "42703" || error.code === "PGRST200") {
+      console.warn("[partners] brought_in_by not there yet; no stand-in");
+      return "none";
+    }
+    console.error("[partners] stand-in lookup failed", error.code, error.message);
+    return null;
+  }
+  type S = { id: string; email: string; confirmed_at: string | null };
+  const raw = (data as { sharer?: S | S[] | null } | null)?.sharer ?? null;
+  const sharer = Array.isArray(raw) ? raw[0] ?? null : raw;
+  return sharer && sharer.confirmed_at ? { sharerId: sharer.id, email: sharer.email } : "none";
+}
+
 /** "already" only for Ray's button: a used token is cleared, so it reads as missing. */
 export type ConfirmResult = "confirmed" | "already" | "missing" | "unavailable";
 
@@ -268,6 +315,8 @@ export interface NewPartner extends PartnerFields {
   status?: PartnerStatus;
   /** A pending sign up's confirm link: the token's hash and when it stops working. */
   confirm?: { tokenHash: string; expiresAt: string };
+  /** The sharer who signed this church up through their own link. */
+  broughtInBy?: string;
 }
 
 /** Adds one body. A clash on the random code (about one in 850 billion) is tried once more with a new one. */
@@ -285,6 +334,7 @@ export async function createPartner(input: NewPartner): Promise<WriteResult<{ id
       code,
     };
     // Left out for Ray's own entries, so adding by hand keeps working before migration 20261216.
+    if (input.broughtInBy) row.brought_in_by = input.broughtInBy;
     if (input.status === "pending") {
       row.status = "pending";
       if (input.confirm) {

@@ -166,6 +166,38 @@ describe("partnerByCode", () => {
   });
 });
 
+describe("standInFor", () => {
+  it("names the confirmed sharer who brought the church in", async () => {
+    answer = { data: { brought_in_by: "s9", sharer: { id: "s9", email: "bringer@example.com", confirmed_at: "x" } }, error: null };
+    expect(await store.standInFor(id(5))).toEqual({ sharerId: "s9", email: "bringer@example.com" });
+    expect(args("eq")[0]).toEqual(["id", id(5)]);
+  });
+
+  it("says none for no bringer or an unconfirmed one, and null when it cannot be read", async () => {
+    answer = { data: { brought_in_by: null, sharer: null }, error: null };
+    expect(await store.standInFor(id(5))).toBe("none");
+    answer = { data: { brought_in_by: "s9", sharer: [{ id: "s9", email: "b@x.co", confirmed_at: null }] }, error: null };
+    expect(await store.standInFor(id(5))).toBe("none");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answer = { data: null, error: { code: "57014", message: "timeout" } };
+    expect(await store.standInFor(id(5))).toBeNull();
+  });
+
+  it("reads nobody, not a failure, before the migration adds the column", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    answer = { data: null, error: { code: "42703", message: "column brought_in_by does not exist" } };
+    expect(await store.standInFor(id(5))).toBe("none");
+    answer = { data: null, error: { code: "PGRST200", message: "no relationship" } };
+    expect(await store.standInFor(id(5))).toBe("none");
+  });
+
+  it("counts churches by name, case aside, anywhere in the network", async () => {
+    answer = { data: null, error: null, count: 2 } as never;
+    expect(await store.churchesNamed("Grace_Church")).toBe(2);
+    expect(args("ilike")[0]).toEqual(["name", "Grace\\_Church"]);
+  });
+});
+
 describe("pendingByToken", () => {
   it("finds an unexpired pending body by the token's hash, with the name of the body above", async () => {
     answers = [
@@ -245,6 +277,14 @@ describe("createPartner", () => {
     expect(args("insert")[0][0]).toMatchObject({ status: "pending", confirm_token_hash: "h".repeat(64), confirm_expires_at: confirm.expiresAt });
     await store.createPartner({ ...input, confirm });
     expect(args("insert")[1][0]).not.toHaveProperty("confirm_token_hash");
+  });
+
+  it("records the sharer who brought a church in", async () => {
+    answer = { data: { id: id(7) }, error: null };
+    await store.createPartner({ ...input, parentId: null, status: "pending", broughtInBy: "s9" });
+    expect(args("insert")[0][0]).toMatchObject({ brought_in_by: "s9", parent_id: null, status: "pending" });
+    await store.createPartner(input);
+    expect(args("insert")[1][0]).not.toHaveProperty("brought_in_by");
   });
 
   it("never calls a missing status column (migration not run) a duplicate", async () => {

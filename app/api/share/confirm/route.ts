@@ -4,7 +4,7 @@ import { approvalRecipient } from "@/lib/notifications";
 import { CONFIRMS_PER_MINUTE, hashConfirmToken, parseConfirmToken } from "@/lib/partner-confirm";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { confirmSharer } from "@/lib/sharer-store";
-import { SHARER_SUBJECT, sharerEmailText, sharerHandbills, sharerNoticeText, sharerUrl } from "@/lib/sharers";
+import { SHARER_SUBJECT, sharerChurchUrl, sharerEmailText, sharerHandbills, sharerNoticeText, sharerUrl } from "@/lib/sharers";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
     success: true,
     name: sharer.name,
     link: sharerUrl(sharer.code),
+    churchLink: sharerChurchUrl(sharer.code),
     handbills: sharerHandbills(sharer.code).map(([label, href]) => ({ label, href })),
   });
 }

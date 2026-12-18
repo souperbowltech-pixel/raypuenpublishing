@@ -4,7 +4,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const byCode = vi.fn();
 const line = vi.fn();
-vi.mock("@/lib/partner-store", () => ({ partnerByCode: (...a: unknown[]) => byCode(...a), partnerLine: (...a: unknown[]) => line(...a) }));
+const standIn = vi.fn();
+vi.mock("@/lib/partner-store", () => ({
+  partnerByCode: (...a: unknown[]) => byCode(...a),
+  partnerLine: (...a: unknown[]) => line(...a),
+  standInFor: (...a: unknown[]) => standIn(...a),
+}));
 const sharerCode = vi.fn();
 vi.mock("@/lib/sharer-store", () => ({ sharerByCode: (...a: unknown[]) => sharerCode(...a) }));
 const rates = vi.fn();
@@ -32,6 +37,7 @@ beforeEach(() => {
   rates.mockResolvedValue({ church: 250, conference: 50, union: 10, top: 10, sharer: null });
   before.mockResolvedValue(0);
   insert.mockResolvedValue(true);
+  standIn.mockResolvedValue("none");
 });
 
 describe("creditSale", () => {
@@ -85,6 +91,51 @@ describe("creditSale", () => {
     expect(insert.mock.calls[0][1]).toBe("CA");
     await creditSale(session({ church_code: "ABCDEFGH" }, "USA"));
     expect(insert.mock.calls[1][1]).toBeNull();
+  });
+
+  it("lets the sharer who brought in a church with no Conference stand in for it, at the Conference rate", async () => {
+    standIn.mockResolvedValue({ sharerId: "s9", email: "bringer@example.com" });
+    await creditSale(session({ church_code: "ABCDEFGH" }));
+    expect(standIn).toHaveBeenCalledWith("church");
+    expect(insert.mock.calls[0][2]).toContainEqual(expect.objectContaining({ role: "stand_in", sharerId: "s9", amountCents: 100 }));
+  });
+
+  it("asks for no stand-in when the church has a Conference, and gives none for the bringer's own purchase", async () => {
+    line.mockResolvedValueOnce([{ id: "conf", name: "Conf", level: "conference", status: "confirmed", countries: [] }, church]);
+    await creditSale(session({ church_code: "ABCDEFGH" }));
+    expect(standIn).not.toHaveBeenCalled();
+    standIn.mockResolvedValue({ sharerId: "s9", email: "bringer@example.com" });
+    await creditSale(session({ church_code: "ABCDEFGH" }, "US", "Bringer@Example.com"));
+    expect(insert.mock.calls[1][2].map((c: { role: string }) => c.role)).not.toContain("stand_in");
+  });
+
+  it("never pays one sharer twice on one sale: their commission wins over standing in", async () => {
+    standIn.mockResolvedValue({ sharerId: "s1", email: "a@b.co" });
+    await creditSale(session({ church_code: "ABCDEFGH", sharer_code: "SHARE234" }));
+    const roles = insert.mock.calls[0][2].map((c: { role: string }) => c.role);
+    expect(roles).toContain("sharer");
+    expect(roles).not.toContain("stand_in");
+  });
+
+  it("finds the stand-in on the sharer's church too, and asks nothing for a pending church", async () => {
+    standIn.mockResolvedValue({ sharerId: "s9", email: "bringer@example.com" });
+    line.mockResolvedValueOnce([{ ...church, id: "hope" }]);
+    await creditSale(session({ sharer_code: "SHARE234" }));
+    expect(standIn).toHaveBeenCalledWith("hope");
+    standIn.mockClear();
+    line.mockResolvedValueOnce([{ ...church, status: "pending" }]);
+    expect(await creditSale(session({ church_code: "ABCDEFGH" }))).toBe("nobody");
+    expect(standIn).not.toHaveBeenCalled();
+  });
+
+  it("credits only the church when nobody brought it in", async () => {
+    await creditSale(session({ church_code: "ABCDEFGH" }));
+    expect(insert.mock.calls[0][2].map((c: { role: string }) => c.role)).toEqual(["church"]);
+  });
+
+  it("retries when the stand-in cannot be looked up", async () => {
+    standIn.mockResolvedValue(null);
+    expect(await creditSale(session({ church_code: "ABCDEFGH" }))).toBe("failed");
   });
 
   it("credits nobody for an order with no codes, or codes that name nobody", async () => {

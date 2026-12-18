@@ -77,6 +77,24 @@ describe("computeCredits: the church line", () => {
   });
 });
 
+describe("computeCredits: a sharer standing in for a missing Conference", () => {
+  it("pays the sharer who brought the church in the Conference share, and nothing else above", () => {
+    const credits = computeCredits({ ...base, line: [church], standInSharerId: "s9" });
+    expect(credits.map((c) => c.role)).toEqual(["church", "stand_in"]);
+    expect(byRole(credits).stand_in).toMatchObject({ sharerId: "s9", partnerId: null, centsPerCopy: 50, amountCents: 50 });
+  });
+
+  it("gives no stand-in when the church has a Conference, even a pending one, or is itself pending", () => {
+    expect(computeCredits({ ...base, standInSharerId: "s9" }).map((c) => c.role)).not.toContain("stand_in");
+    expect(computeCredits({ ...base, line: [{ ...conf, status: "pending" }, church], standInSharerId: "s9" }).map((c) => c.role)).not.toContain("stand_in");
+    expect(computeCredits({ ...base, line: [{ ...church, status: "pending" }], standInSharerId: "s9" })).toEqual([]);
+  });
+
+  it("records the stand-in without an amount when the Conference rate is not set", () => {
+    expect(byRole(computeCredits({ ...base, line: [church], standInSharerId: "s9", rates: { ...rates, conference: null } })).stand_in.amountCents).toBeNull();
+  });
+});
+
 describe("computeCredits: the sharer", () => {
   const sharer = (n: number, rate: number | null = 100) =>
     byRole(computeCredits({ ...base, line: [], sharerId: "s1", sharerSaleNumber: n, rates: { ...rates, sharer: rate } })).sharer;

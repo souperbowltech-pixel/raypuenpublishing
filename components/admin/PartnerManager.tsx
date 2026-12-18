@@ -436,6 +436,7 @@ export function PartnerManager({ parent, rows, olderHref = null, newestHref = nu
                       Contact: {[row.contactName, row.contactEmail].filter(Boolean).join(", ")}
                     </p>
                   )}
+                  {row.broughtInByName && <p className="text-sm text-ink-soft break-words">Brought in by {row.broughtInByName}</p>}
                   <JoinLink row={row} />
                   <FamilyLink row={row} />
                 </div>

@@ -70,12 +70,13 @@ export function shiftMonth(month: string, by: -1 | 1): string {
 
 export function kindLabel(kind: string): string {
   if (kind === "sharer") return "Sharer";
+  if (kind === "stand_in") return "Sharer, standing in for a Conference";
   if (kind === "removed") return "Removed body";
   return isPartnerLevel(kind) ? LEVEL_LABEL[kind] : kind;
 }
 
 export function displayName(row: StatementRow): string {
-  return row.name ?? (row.kind === "sharer" ? "Removed sharer" : "Removed body");
+  return row.name ?? (row.kind === "sharer" || row.kind === "stand_in" ? "Removed sharer" : "Removed body");
 }
 
 export function usd(cents: number): string {
