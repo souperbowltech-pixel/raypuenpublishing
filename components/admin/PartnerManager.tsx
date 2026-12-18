@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/Spinner";
 import { getSiteOrigin } from "@/lib/site";
+import { churchUrl, handbillUrl } from "@/lib/church-link";
 import {
   CHILD_LEVEL, LEVEL_LABEL, LEVEL_PLURAL, PARENT_LEVEL, type Partner, type PartnerField as Field, type PartnerLevel,
 } from "@/lib/partner-levels";
@@ -33,7 +34,7 @@ const labelClass = "mb-1 block text-xs font-bold uppercase tracking-wider text-i
 
 /**
  * A body's own sign up link, to hand to the bodies one level down. A church's
- * code is for its families (a later part), so a church shows no link.
+ * code is its family link instead (FamilyLink), so a church shows none here.
  */
 function JoinLink({ row }: { row: Partner }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
@@ -58,6 +59,50 @@ function JoinLink({ row }: { row: Partner }) {
       <span aria-live="polite" className="text-ink-soft">
         {copied === "yes" ? "Copied." : copied === "failed" ? "Could not copy; select the link instead." : ""}
       </span>
+    </div>
+  );
+}
+
+/** A church's own link for its families, and its handbill in each print form. */
+function FamilyLink({ row }: { row: Partner }) {
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  if (!row.code || row.level !== "church") return null;
+  const link = churchUrl(row.code);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
+    } catch {
+      setCopied("failed");
+    }
+  }
+  const handbills: [string, string][] = [
+    ["Colour", handbillUrl(row.code, "single", "color")],
+    ["Black and white", handbillUrl(row.code, "single", "bw")],
+    ["Two per page, colour", handbillUrl(row.code, "two-up", "color")],
+    ["Two per page, black and white", handbillUrl(row.code, "two-up", "bw")],
+  ];
+  return (
+    <div className="mt-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-ink-soft">Family link:</span>
+        <span className="break-all font-mono text-ink">{link}</span>
+        <button type="button" onClick={copy} className="btn-secondary min-h-11" aria-label={`Copy the family link of ${row.name}`}>
+          Copy
+        </button>
+        <span aria-live="polite" className="text-ink-soft">
+          {copied === "yes" ? "Copied." : copied === "failed" ? "Could not copy; select the link instead." : ""}
+        </span>
+      </div>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-ink-soft">Handbill{row.status === "pending" ? " (ready once confirmed)" : ""}:</span>
+        {handbills.map(([label, href]) => (
+          <a key={label} href={href} className="inline-flex min-h-11 items-center font-semibold text-ink underline"
+            aria-label={`Download the ${label.toLowerCase()} handbill of ${row.name}`}>
+            {label}
+          </a>
+        ))}
+      </p>
     </div>
   );
 }
@@ -392,6 +437,7 @@ export function PartnerManager({ parent, rows, olderHref = null, newestHref = nu
                     </p>
                   )}
                   <JoinLink row={row} />
+                  <FamilyLink row={row} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {row.status === "pending" && <ConfirmPending row={row} />}

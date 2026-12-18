@@ -3,6 +3,7 @@ import { LEVEL_LABEL } from "@/lib/partners";
 import { LOOKUPS_PER_MINUTE, joinLevel, joinUrl, parseJoinCode, signupEmailText, signupNoticeText, validateSignup } from "@/lib/partner-signup";
 import { CONFIRM_SUBJECT, confirmEmailText, confirmExpiry, confirmUrl, hashConfirmToken, newConfirmToken } from "@/lib/partner-confirm";
 import { createPartner, partnerByCode } from "@/lib/partner-store";
+import { churchUrl, handbillUrl } from "@/lib/church-link";
 import { isLikelyBot } from "@/lib/school-requests";
 import { emailConfigured, redactEmail, sendEmail } from "@/lib/email";
 import { approvalRecipient } from "@/lib/notifications";
@@ -123,7 +124,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: UNAVAILABLE }, { status: 503 });
   }
 
-  const link = joinUrl(created.code);
+  // A church's own link is for its families; every other level's is for the level below.
+  const link = level === "church" ? churchUrl(created.code) : joinUrl(created.code);
+  const handbill = level === "church" ? handbillUrl(created.code) : undefined;
   // The body is saved and its link is on screen, so the emails are best effort:
   // a failure must not turn a sign up into an error that invites a duplicate.
   if (emailConfigured()) {
@@ -132,7 +135,7 @@ export async function POST(req: NextRequest) {
         to: contactEmail,
         // A fixed subject: the free-text name stays out of the line a stranger's inbox shows first.
         subject: "Your Puen Publishing church network link",
-        text: signupEmailText({ name: parsed.value.name, level, ownerName: owner.name, link }),
+        text: signupEmailText({ name: parsed.value.name, level, ownerName: owner.name, link, handbill }),
         fromName: "Puen Publishing",
         idempotencyKey: `join-link-${created.id}`,
       }),
@@ -169,5 +172,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ success: true, name: parsed.value.name, level, link });
+  return NextResponse.json({ success: true, name: parsed.value.name, level, link, ...(handbill ? { handbill } : {}) });
 }

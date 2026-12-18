@@ -39,6 +39,20 @@ export async function saveVote(input: VoteInput): Promise<SaveVote> {
     return receipt ? { status: row.status, id: row.id, createdAt: row.createdAt, receipt } : { status: "unavailable" };
   } catch { console.error("[campaign] vote save failed"); return { status: "unavailable" }; }
 }
+/**
+ * Credits a kit request to the church whose link the family came through. Only
+ * the first church counts, so a later link never takes a family from another.
+ * False when it could not be saved; the request itself stands either way.
+ */
+export async function setVoteChurch(voteId: string, partnerId: string): Promise<boolean> {
+  const client = db();
+  if (!client) return false;
+  try {
+    const { error } = await client.from("campaign_votes").update({ partner_id: partnerId }).eq("id", voteId).is("partner_id", null);
+    if (error) { console.error("[campaign] church credit failed", error.code); return false; }
+    return true;
+  } catch { console.error("[campaign] church credit failed"); return false; }
+}
 export interface CampaignVote {
   id: string; createdAt: string; character: Character; firstName: string; email: string;
   source: string; phone: string | null; answer: string | null; marketingConsent: boolean;

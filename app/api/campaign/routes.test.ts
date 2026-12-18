@@ -1,10 +1,12 @@
 import { NextRequest } from "next/server";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { makeReceipt } from "@/lib/campaign-token";
-const save = vi.fn(); const ready = vi.fn(); const getVote = vi.fn(); const kit = vi.fn(); const reserve = vi.fn(); const deliver = vi.fn();
+const save = vi.fn(); const setChurch = vi.fn(); const byCode = vi.fn(); const ready = vi.fn(); const getVote = vi.fn(); const kit = vi.fn(); const reserve = vi.fn(); const deliver = vi.fn();
 let rateAllowed = true; let testMode = true; let emailOn = true;
 vi.mock("@/lib/campaign-store", () => ({ saveVote: (...a: unknown[]) => save(...a), campaignReady: () => ready(),
-  getCampaignVote: (...a: unknown[]) => getVote(...a), campaignKitUrl: () => kit(), reserveCopy: (...a: unknown[]) => reserve(...a) }));
+  getCampaignVote: (...a: unknown[]) => getVote(...a), campaignKitUrl: () => kit(), reserveCopy: (...a: unknown[]) => reserve(...a),
+  setVoteChurch: (...a: unknown[]) => setChurch(...a) }));
+vi.mock("@/lib/partner-store", () => ({ partnerByCode: (...a: unknown[]) => byCode(...a) }));
 vi.mock("@/lib/campaign-delivery", async (actual) => ({ ...(await actual<typeof import("@/lib/campaign-delivery")>()), deliverCampaignMessages: (...a: unknown[]) => deliver(...a) }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => ({ ok: rateAllowed, retryAfter: 30 }), clientIp: () => "test-ip" }));
 vi.mock("@/lib/stripe", () => ({ isStripeTestMode: () => testMode }));
@@ -29,6 +31,8 @@ beforeEach(() => {
   getVote.mockReset().mockResolvedValue({ id, firstName: "Ana", email: "ana@example.com", character: "sunny", quantity: null, revoked: false });
   kit.mockReset().mockResolvedValue("https://storage.example/kit"); reserve.mockReset().mockResolvedValue({ status: "saved", quantity: 2 });
   deliver.mockReset().mockResolvedValue({ ok: true, accepted: 1, pending: 0 });
+  setChurch.mockReset().mockResolvedValue(true);
+  byCode.mockReset().mockResolvedValue({ id: "c1", name: "Grace Church", level: "church", status: "confirmed", contactEmail: null });
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 describe("public campaign routes", () => {
@@ -37,6 +41,32 @@ describe("public campaign routes", () => {
     expect(response.status).toBe(200); expect(await response.json()).toEqual({ receipt });
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ source: "fiesta", email: "ana@example.com" }));
     expect(deliver).toHaveBeenCalledWith(id); expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+  it("credits the family to the church whose link it came through, looked up again", async () => {
+    const response = await voteRoute.POST(request(input, { cookie: "puen_church=abcd efgh" }));
+    expect(response.status).toBe(200); expect(byCode).toHaveBeenCalledWith("ABCDEFGH"); expect(setChurch).toHaveBeenCalledWith(id, "c1");
+  });
+  it("credits no church without the cookie, for a code that is not a church's, or a bad cookie", async () => {
+    await voteRoute.POST(request(input)); expect(byCode).not.toHaveBeenCalled();
+    await voteRoute.POST(request(input, { cookie: "puen_church=<script>" })); expect(byCode).not.toHaveBeenCalled();
+    byCode.mockResolvedValueOnce({ id: "u1", name: "Pacific Union", level: "union", status: "confirmed", contactEmail: null });
+    await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" }));
+    byCode.mockResolvedValueOnce("missing"); await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" }));
+    byCode.mockResolvedValueOnce(null); await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" }));
+    expect(setChurch).not.toHaveBeenCalled();
+  });
+  it("keeps the kit request when the church cannot be saved on it, or its lookup throws", async () => {
+    setChurch.mockResolvedValue(false);
+    let response = await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" }));
+    expect(response.status).toBe(200); expect(deliver).toHaveBeenCalledWith(id);
+    vi.spyOn(console, "error").mockImplementation(() => {}); deliver.mockClear(); setChurch.mockClear();
+    byCode.mockRejectedValueOnce(new Error("down"));
+    response = await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" }));
+    expect(response.status).toBe(200); expect(deliver).toHaveBeenCalledWith(id); expect(setChurch).not.toHaveBeenCalled();
+  });
+  it("never looks up a church for a duplicate or conflicting request", async () => {
+    for (const status of ["duplicate", "conflict"]) { save.mockResolvedValueOnce({ status }); await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" })); }
+    expect(byCode).not.toHaveBeenCalled();
   });
   it.each([null, [], { ...input, character: "unknown" }, { ...input, adultConsent: false }, { ...input, website: "spam" }])("rejects invalid form %# before saving or emailing", async (body) => {
     expect((await voteRoute.POST(request(body))).status).toBe(400); expect(save).not.toHaveBeenCalled(); expect(deliver).not.toHaveBeenCalled();
