@@ -7,7 +7,9 @@ prioritized task list (P0-P3) and acceptance tests, see the live tracker linked 
 ## Book 2 graduation quiz and colour certificate (2026-12-18)
 
 - `/graduation/book-2`: Ray's 4 Guide questions word for word (no long dashes), a wrong tap shows his coaxing hint, each right answer 100 points; at 400 the colour certificate (`public/certificate/nc-book2-certificate.pdf`, Ray's file unchanged) downloads. No database. Linked from `/neighborhood`.
-- Checks: tsc clean, lint no new problems, vitest 164 files passed, build ok; played through at 375 px, PDF served 200, no console errors. **qa-reviewer not run yet** (usage limit).
+- Checks: tsc clean, lint no new problems, vitest 164 files passed, build ok; played through at 375 px, PDF served 200, no console errors.
+- qa-reviewer (after the first commit): fixed a critical storage bug, `.gitattributes` now marks PDFs and images binary (this PDF has no NUL bytes, so Git stored it as text and a Windows checkout added carriage returns that break its xref); a test checks the PDF's xref offset. Also: focus not moved on first load, every wrong tap marked and announced, quick double taps ignored for 400 ms, polite hints, the file size (15 MB, best on Wi-Fi) on the button, its own share card, American "color" throughout.
+- **Known limits:** the 15 MB vector file is slow on phones; a smaller print copy would change Ray's artwork, so it needs his OK. The 400-point unlock is a formality: the PDF is a public file.
 
 ## Church network N9: sharers bring in churches and stand in for the Conference (2026-12-18)
 

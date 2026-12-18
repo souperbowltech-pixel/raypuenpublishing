@@ -1,0 +1,14 @@
+# Files that must reach the site byte for byte. Some PDFs hold no NUL bytes
+# (ASCII85 streams), so Git's own guess calls them text and, with autocrlf on
+# Windows, adds carriage returns that break their xref offsets.
+*.pdf binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.mp3 binary
+*.mp4 binary
+*.woff binary
+*.woff2 binary

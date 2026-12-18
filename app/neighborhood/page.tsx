@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { publisherBrand } from "@/lib/book";
 import {
   NEIGHBORHOOD_VIDEOS,
@@ -97,9 +98,9 @@ export default function NeighborhoodPage() {
           </div>
           <p className="mt-8 text-center text-ink-soft">
             Finished Book 2?{" "}
-            <a href={GRADUATION_BOOK2_PATH} className="inline-flex min-h-11 items-center font-semibold text-spruce underline">
-              Take the graduation quiz and get your colour certificate
-            </a>
+            <Link href={GRADUATION_BOOK2_PATH} className="inline-flex min-h-11 items-center font-semibold text-spruce underline">
+              Take the graduation quiz and get your color certificate
+            </Link>
           </p>
         </section>
 

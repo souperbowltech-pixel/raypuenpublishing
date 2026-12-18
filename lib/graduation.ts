@@ -3,7 +3,7 @@
  * Book 2 Parent's Guide (Rev. 12-15): four questions, 100 points each. A wrong
  * tap shows Ray's coaxing hint and the child tries again, so every child earns
  * all 400 points ("use the Coaxing Hint so they discover the right answer").
- * At 400 the colour certificate unlocks. Ray calls the quiz a formality before
+ * At 400 the color certificate unlocks. Ray calls the quiz a formality before
  * the download (15 Dec), so nothing is stored and nothing is checked on a server.
  */
 
@@ -48,6 +48,8 @@ export const BOOK2_TOTAL = BOOK2_QUIZ.length * POINTS_PER_QUESTION;
 
 export const NC_BOOK2_CERTIFICATE_PDF = "/certificate/nc-book2-certificate.pdf";
 export const NC_BOOK2_CERTIFICATE_PREVIEW = "/certificate/nc-book2-certificate-preview.jpg";
+/** Shown on the download button; Ray's print file is large (checked against the file in a test). */
+export const NC_BOOK2_CERTIFICATE_SIZE = "15 MB";
 export const NC_BOOK2_CERTIFICATE_DOWNLOAD_NAME = "Neighborhood-Chronicles-Book-2-Certificate.pdf";
 export const GRADUATION_BOOK2_PATH = "/graduation/book-2";
 
