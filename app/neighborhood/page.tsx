@@ -9,6 +9,7 @@ import {
   pageImage,
 } from "@/lib/neighborhood";
 import { NC_STICKER_SHEET_PATH } from "@/lib/nc-stickers";
+import { GRADUATION_BOOK2_PATH } from "@/lib/graduation";
 import { SchoolRequestForm } from "@/components/neighborhood/SchoolRequestForm";
 import { BuyBox } from "@/components/retail/BuyBox";
 import { ReserveBox } from "@/components/retail/ReserveBox";
@@ -94,6 +95,12 @@ export default function NeighborhoodPage() {
               </figure>
             ))}
           </div>
+          <p className="mt-8 text-center text-ink-soft">
+            Finished Book 2?{" "}
+            <a href={GRADUATION_BOOK2_PATH} className="inline-flex min-h-11 items-center font-semibold text-spruce underline">
+              Take the graduation quiz and get your colour certificate
+            </a>
+          </p>
         </section>
 
         <section aria-labelledby="samples" className="mt-16">

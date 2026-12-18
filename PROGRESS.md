@@ -4,6 +4,11 @@ _This file is maintained by the quality-kit rules in `CLAUDE.md` (section 9). Fo
 prioritized task list (P0-P3) and acceptance tests, see the live tracker linked from
 `NEXT_SESSION_HANDOFF.md` in the parent folder — update that tracker too, not just this file._
 
+## Book 2 graduation quiz and colour certificate (2026-12-18)
+
+- `/graduation/book-2`: Ray's 4 Guide questions word for word (no long dashes), a wrong tap shows his coaxing hint, each right answer 100 points; at 400 the colour certificate (`public/certificate/nc-book2-certificate.pdf`, Ray's file unchanged) downloads. No database. Linked from `/neighborhood`.
+- Checks: tsc clean, lint no new problems, vitest 164 files passed, build ok; played through at 375 px, PDF served 200, no console errors. **qa-reviewer not run yet** (usage limit).
+
 ## Church network N9: sharers bring in churches and stand in for the Conference (2026-12-18)
 
 - Part 9 (promoter work). A confirmed sharer has a church link `/join/s/<code>` (on their email and confirm screen). A church signing up through it sits with no Conference above it, pending until Ray confirms (the sharer cannot), and records `brought_in_by`. Limits shared with `/join` (`lib/join-limits.ts`) plus 5 a day per sharer link. Ray's notice names the sharer's link, flags a church name already in the network and a contact email that is the sharer's own.
