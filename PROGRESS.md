@@ -4,6 +4,14 @@ _This file is maintained by the quality-kit rules in `CLAUDE.md` (section 9). Fo
 prioritized task list (P0-P3) and acceptance tests, see the live tracker linked from
 `NEXT_SESSION_HANDOFF.md` in the parent folder — update that tracker too, not just this file._
 
+## Church network N7: monthly statement with CSV (2026-12-18)
+
+- Part 7. `/admin/statements?month=YYYY-MM` (new "Statements" in the admin nav): what each church body and sharer earned in a Los Angeles calendar month, highest first, with orders, books, amount owed and books with no amount yet; a total; previous and next month. The running month is marked "so far". CSV at `/api/admin/statements?month=` (admins only, no-store, formulas defused) with a total row and the notes.
+- Said on the page and in the CSV: amounts are before refunds, and a sale counts in the month it was credited (when Stripe confirmed it), not when the buyer paid.
+- Grouped in the database: `credit_statement(p_from, p_to)` (migration `supabase/migrations/20261222_credit_statement.sql`, checks `supabase/checks/20261222_credit_statement_checks.sql`, "credit statement checks: all passed"), read 500 rows a page in a fixed order so a large month is never cut short; a row it cannot read makes the whole statement refuse rather than show a wrong total. Removed bodies are one "Removed body" row, removed sharers one "Removed sharer" row. Health probes the function (`creditStatementFn`): run the migration before the push, or health shows 503.
+- Checks: tsc clean, lint no new problems, full vitest 159 files and 1857 tests passed, build ok. qa-reviewer fixes in (paging, empty-row SQL checks, running month label, CSV total and notes, first month link, offset fallback).
+- **Known limits:** refunds (as N6); the CSV carries sharers' personal emails (admin only); the LA month bounds rely on US clock changes never falling on a month's first midnight (true for the current rules).
+
 ## Church network N6: every sale credited up the line and to the sharer (2026-12-18)
 
 - Part 6. The retail checkout puts the family's church and sharer codes (from the N4/N5 cookies) into Stripe metadata; the webhook, once the order is saved and paid, credits it (`lib/credit-sale.ts`, rules in `lib/sale-credits.ts`): per book, the church, its Conference and its Union, plus one top share (the Division when the order ships to one of its countries, otherwise the GC). Only confirmed bodies earn; a missing or pending level's share stays with the company (a pending Division's US share never moves to the GC). The family's own church link decides its church; a link that names no church counts as none, so the sharer's church is used; a church lookup that fails retries instead. Sharer sales are numbered and paid from the third, only once Ray sets the sharer rate. A sharer buying through their own link (same email) earns nothing.

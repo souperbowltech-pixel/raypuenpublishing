@@ -28,6 +28,8 @@ vi.mock("@/lib/supabase", async () => {
       const method = init?.method ?? "GET";
       fixture.requests.push({ url, method, signal: init?.signal });
       if (url.pathname.endsWith("/rpc/hit_rate_limit")) return Response.json([{ allowed: true, retry_after: 0 }]);
+      // The health check's probe of the monthly statement function (an empty range).
+      if (url.pathname.endsWith("/rpc/credit_statement")) return Response.json([]);
       // The health endpoint uses the same client. Keep its unrelated checks real
       // through the query builder, with local rows rather than a live database.
       if (url.pathname === "/rest/v1/scout_profiles" && method === "POST") {
