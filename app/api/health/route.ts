@@ -96,6 +96,12 @@ async function runChecks(db: Db, checks: Record<string, Check>, signal: AbortSig
     const result = await db.from(table).select(columns).limit(1).abortSignal(signal);
     if (!signal.aborted) checks[name] = result.error ? fail(result.error) : { ok: true };
   });
+  // The monthly statement is a function, not a table (migration 20261222): an empty range proves it is there.
+  const statement = (async () => {
+    const at = new Date(0).toISOString();
+    const result = await db.rpc("credit_statement", { p_from: at, p_to: at }).abortSignal(signal);
+    if (!signal.aborted) checks.creditStatementFn = result.error ? fail(result.error) : { ok: true };
+  })();
 
   // Writing the Book 2 status also proves the status CHECK migration is applied,
   // and reading it back proves the write really landed and is not served from a
@@ -128,7 +134,7 @@ async function runChecks(db: Db, checks: Record<string, Check>, signal: AbortSig
       : { ok: false, error: `wrote ${stamp} but read back ${back.data?.updated_at ?? "nothing"}` };
   };
 
-  await Promise.all([...reads, writeAndReadBack()]);
+  await Promise.all([...reads, statement, writeAndReadBack()]);
 }
 
 /**

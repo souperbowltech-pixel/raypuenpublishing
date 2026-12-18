@@ -185,6 +185,10 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           };
           return builder;
         },
+        // A function call answers like a table read, under the function's name.
+        rpc(name: string) {
+          return client.from(`rpc:${name}`);
+        },
       };
       return { client, calls };
     }
@@ -230,6 +234,8 @@ describe("GET /api/health (infrastructure health check and SEC-07 privacy bounda
           "sharersTable", "voteSharer",
           // Sale credits and Ray's rates.
           "creditRatesTable", "saleCreditsTable",
+          // The monthly statement function.
+          "creditStatementFn",
         ].sort()
       );
     });
