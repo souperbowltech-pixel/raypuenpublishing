@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextRequest } from "next/server";
+import { createHash } from "node:crypto";
 
 /**
  * POST /api/join with the store, email and rate limit faked at their edges.
@@ -59,7 +60,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   blocked = null;
   emailOn = true;
-  byCode.mockResolvedValue({ id: ID, name: "Southern California Conference", level: "conference", status: "confirmed" });
+  byCode.mockResolvedValue({ id: ID, name: "Southern California Conference", level: "conference", status: "confirmed", contactEmail: "office@socal.example" });
   create.mockResolvedValue({ ok: true, id: NEW_ID, code: "NEWCODE2" });
   send.mockResolvedValue({ sent: true, id: "email" });
 });
@@ -72,8 +73,11 @@ describe("POST /api/join", () => {
     expect(create).toHaveBeenCalledWith({
       name: "Grace Church", countries: [], contactName: "Pastor John", contactEmail: "pastor.john@church.example",
       level: "church", parentId: ID, status: "pending",
+      confirm: { tokenHash: expect.stringMatching(/^[0-9a-f]{64}$/), expiresAt: expect.any(String) },
     });
     expect(data).toEqual({ success: true, name: "Grace Church", level: "church", link: expect.stringMatching(/\/join\/NEWCODE2$/) });
+    // The body above's address is used only for its email, never answered.
+    expect(JSON.stringify(data)).not.toContain("office@socal.example");
   });
 
   it("never lets the visitor choose the level or the parent", async () => {
@@ -84,7 +88,7 @@ describe("POST /api/join", () => {
 
   it("emails the new link to the contact and a notice to Ray, each sent once per sign up", async () => {
     await post(valid);
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(3);
     const [toContact, toRay] = send.mock.calls.map((c) => c[0]);
     expect(toContact).toMatchObject({ to: "pastor.john@church.example", idempotencyKey: `join-link-${NEW_ID}` });
     // The free-text name never reaches a stranger's subject line.
@@ -93,14 +97,60 @@ describe("POST /api/join", () => {
     expect(toRay).toMatchObject({ to: "ray@puen.example", replyTo: "pastor.john@church.example", idempotencyKey: `join-notice-${NEW_ID}` });
   });
 
+  it("asks a confirmed body above to confirm, with a one-time link whose token is stored only as its hash", async () => {
+    await post(valid);
+    expect(limit).toHaveBeenCalledWith("join-confirm-to:office@socal.example", 10, DAY, { whenUnavailable: "refuse" });
+    const toOwner = send.mock.calls.map((c) => c[0]).find((m) => m.to === "office@socal.example");
+    // A doubt about the newcomer reaches Ray, not the newcomer.
+    expect(toOwner).toMatchObject({ subject: "Please confirm a new church network sign up", replyTo: "ray@puen.example", idempotencyKey: `join-confirm-${NEW_ID}` });
+    const token = (toOwner.text as string).match(/\/confirm\/(CF-[A-Za-z0-9_-]{43})/)?.[1];
+    expect(token).toBeDefined();
+    const saved = create.mock.calls[0][0].confirm.tokenHash as string;
+    expect(saved).not.toContain(token!);
+    expect(saved).toBe(createHash("sha256").update(token!).digest("hex"));
+    const toRay = send.mock.calls.map((c) => c[0]).find((m) => m.to === "ray@puen.example");
+    expect(toRay.text).toContain("was emailed to confirm it");
+  });
+
+  it("leaves the confirm to Ray when the body above is pending or has no address", async () => {
+    for (const owner of [
+      { id: ID, name: "New Conference", level: "conference", status: "pending", contactEmail: "office@new.example" },
+      { id: ID, name: "Quiet Conference", level: "conference", status: "confirmed", contactEmail: null },
+    ]) {
+      send.mockClear();
+      byCode.mockResolvedValue(owner);
+      expect((await post(valid)).status).toBe(200);
+      const recipients = send.mock.calls.map((c) => c[0].to);
+      expect(recipients).toEqual(["pastor.john@church.example", "ray@puen.example"]);
+      expect(send.mock.calls[1][0].text).toContain("Please confirm it on that page");
+      // Nobody will hold a token, so none is made.
+      expect(create.mock.calls.at(-1)![0]).not.toHaveProperty("confirm");
+    }
+  });
+
+  it("falls back to Ray, without refusing the sign up, once the body above has had enough requests today", async () => {
+    blocked = "join-confirm-to:";
+    const { status } = await post(valid);
+    expect(status).toBe(200);
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual(["pastor.john@church.example", "ray@puen.example"]);
+    expect(create.mock.calls[0][0]).not.toHaveProperty("confirm");
+  });
+
+  it("makes no token when email is not set up", async () => {
+    emailOn = false;
+    await post(valid);
+    expect(create.mock.calls[0][0]).not.toHaveProperty("confirm");
+  });
+
   it("still answers with the link when an email fails or throws, without logging the address", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    send.mockResolvedValueOnce({ sent: false, reason: "rejected" }).mockRejectedValueOnce(new Error("down"));
+    send.mockResolvedValueOnce({ sent: false, reason: "rejected" }).mockRejectedValueOnce(new Error("down")).mockRejectedValueOnce(new Error("down"));
     const { status, data } = await post(valid);
     expect(status).toBe(200);
     expect(data.link).toMatch(/NEWCODE2$/);
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(warn.mock.calls)).not.toContain("pastor.john@church.example");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("office@socal.example");
   });
 
   it("sends no email when email is not set up, and still succeeds", async () => {
@@ -176,6 +226,7 @@ describe("POST /api/join", () => {
       ["join-to:pastor.john@church.example", 3, DAY, { whenUnavailable: "refuse" }],
       ["join-code:ABCDEFGH", 50, DAY, { whenUnavailable: "refuse" }],
       ["join-global", 200, DAY, { whenUnavailable: "refuse" }],
+      ["join-confirm-to:office@socal.example", 10, DAY, { whenUnavailable: "refuse" }],
     ]);
   });
 

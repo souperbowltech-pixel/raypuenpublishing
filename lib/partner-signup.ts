@@ -70,8 +70,11 @@ export function signupEmailText(input: { name: string; level: PartnerLevel; owne
   ].join("\n");
 }
 
-/** Ray's notice of a new sign up. No contact address is copied into it beyond the reply-to. */
-export function signupNoticeText(input: { name: string; level: PartnerLevel; ownerName: string; contactName: string }): string {
+/**
+ * Ray's notice of a new sign up. No contact address is copied into it beyond
+ * the reply-to. `ownerAsked` says whether the body above was emailed to confirm it.
+ */
+export function signupNoticeText(input: { name: string; level: PartnerLevel; ownerName: string; contactName: string; ownerAsked: boolean }): string {
   return [
     `A new ${LEVEL_LABEL[input.level]} signed up through the link of ${input.ownerName}.`,
     "",
@@ -79,5 +82,8 @@ export function signupNoticeText(input: { name: string; level: PartnerLevel; own
     `Contact: ${input.contactName}`,
     "",
     "It is marked Pending on the Church network page of the admin site. Reply to this email to reach the contact.",
+    input.ownerAsked
+      ? `${input.ownerName} was emailed to confirm it. You can also confirm it yourself on that page.`
+      : "Please confirm it on that page when you know it is genuine.",
   ].join("\n");
 }

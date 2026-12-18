@@ -5,14 +5,15 @@ import {
   type PartnerLevel,
 } from "@/lib/partners";
 import {
-  createPartner, deletePartner, partnerLevel, searchPartners, updatePartner, type WriteFailure,
+  confirmPartner, createPartner, deletePartner, partnerLevel, searchPartners, updatePartner, type WriteFailure,
 } from "@/lib/partner-store";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Ray's church network records, from /admin/partners: add, edit (including
- * moving a body under another), remove, and search for a body to move under.
+ * moving a body under another), confirm a pending sign up, remove, and search
+ * for a body to move under.
  * Every action goes through the admin checks in readAdminJson first.
  */
 
@@ -85,6 +86,15 @@ export async function POST(req: NextRequest) {
       if (!isUuid(body.id)) return adminJson({ error: "Invalid request." }, 400);
       const removed = await deletePartner(body.id);
       return removed.ok ? adminJson({ ok: true }) : refused(removed.reason);
+    }
+
+    case "confirm": {
+      if (!isUuid(body.id)) return adminJson({ error: "Invalid request." }, 400);
+      const confirmed = await confirmPartner({ id: body.id });
+      if (confirmed === "missing") return refused("not-found");
+      if (confirmed === "unavailable") return refused("unavailable");
+      // Confirming twice (two tabs, or the body above clicked first) is not a problem to report.
+      return adminJson({ ok: true, already: confirmed === "already" });
     }
 
     case "search": {

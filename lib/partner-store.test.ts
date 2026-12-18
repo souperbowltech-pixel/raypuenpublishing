@@ -12,7 +12,7 @@ let answer: { data: unknown; error: unknown } = { data: null, error: null };
 
 function builder() {
   const chain: Record<string, unknown> = {};
-  for (const method of ["from", "rpc", "insert", "update", "delete", "select", "eq", "ilike", "order", "limit", "single", "maybeSingle"]) {
+  for (const method of ["from", "rpc", "insert", "update", "delete", "select", "eq", "gt", "ilike", "order", "limit", "single", "maybeSingle"]) {
     chain[method] = (...args: unknown[]) => {
       calls.push({ method, args });
       return chain;
@@ -146,10 +146,12 @@ describe("rows", () => {
 });
 
 describe("partnerByCode", () => {
-  it("finds the link's owner by its code and asks for no contact details", async () => {
-    answer = { data: { id: id(3), name: "Pacific Union", level: "union", status: "pending" }, error: null };
-    expect(await store.partnerByCode("ABCDEFGH")).toEqual({ id: id(3), name: "Pacific Union", level: "union", status: "pending" });
-    expect(args("select")[0][0]).toBe("id, name, level, status");
+  it("finds the link's owner by its code, with the address the confirm request goes to", async () => {
+    answer = { data: { id: id(3), name: "Pacific Union", level: "union", status: "pending", contact_email: "office@union.example" }, error: null };
+    expect(await store.partnerByCode("ABCDEFGH")).toEqual({
+      id: id(3), name: "Pacific Union", level: "union", status: "pending", contactEmail: "office@union.example",
+    });
+    expect(args("select")[0][0]).toBe("id, name, level, status, contact_email, confirmed_at");
     expect(args("eq")[0]).toEqual(["code", "ABCDEFGH"]);
   });
 
@@ -160,6 +162,65 @@ describe("partnerByCode", () => {
     expect(await store.partnerByCode("ABCDEFGH")).toBeNull();
     dbConfigured = false;
     expect(await store.partnerByCode("ABCDEFGH")).toBeNull();
+    dbConfigured = true;
+  });
+});
+
+describe("pendingByToken", () => {
+  it("finds an unexpired pending body by the token's hash, with the name of the body above", async () => {
+    answers = [
+      { data: { name: "Grace Church", level: "church", parent_id: id(900) }, error: null },
+      { data: { name: "Southern California Conference" }, error: null },
+    ];
+    expect(await store.pendingByToken("h".repeat(64))).toEqual({ name: "Grace Church", level: "church", parentName: "Southern California Conference" });
+    expect(args("eq")).toEqual([["confirm_token_hash", "h".repeat(64)], ["status", "pending"], ["id", id(900)]]);
+    expect(args("gt")[0][0]).toBe("confirm_expires_at");
+  });
+
+  it("says missing for an unknown, used or expired token, and null when the database cannot be read", async () => {
+    answer = { data: null, error: null };
+    expect(await store.pendingByToken("h".repeat(64))).toBe("missing");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answer = { data: null, error: { code: "57014", message: "timeout" } };
+    expect(await store.pendingByToken("h".repeat(64))).toBeNull();
+    answers = [{ data: { name: "Grace Church", level: "church", parent_id: id(900) }, error: null }, { data: null, error: { code: "57014", message: "t" } }];
+    expect(await store.pendingByToken("h".repeat(64))).toBeNull();
+  });
+});
+
+describe("confirmPartner", () => {
+  it("confirms by token in one conditional write that also clears the token and skips expired ones", async () => {
+    answer = { data: [{ id: id(5) }], error: null };
+    expect(await store.confirmPartner({ tokenHash: "h".repeat(64) })).toBe("confirmed");
+    expect(args("update")[0][0]).toMatchObject({ status: "confirmed", confirm_token_hash: null, confirm_expires_at: null });
+    expect(args("eq")).toEqual([["status", "pending"], ["confirm_token_hash", "h".repeat(64)]]);
+    expect(args("gt")[0][0]).toBe("confirm_expires_at");
+    expect(args("select")[0][0]).toBe("id");
+  });
+
+  it("says missing for a token that matched nothing (used, expired or unknown)", async () => {
+    answer = { data: [], error: null };
+    expect(await store.confirmPartner({ tokenHash: "h".repeat(64) })).toBe("missing");
+  });
+
+  it("confirms by id for Ray, and tells already confirmed from removed", async () => {
+    answer = { data: [{ id: id(5) }], error: null };
+    expect(await store.confirmPartner({ id: id(5) })).toBe("confirmed");
+    expect(args("eq")).toEqual([["status", "pending"], ["id", id(5)]]);
+    // Ray can confirm one whose emailed link has expired.
+    expect(args("gt")).toEqual([]);
+    answers = [{ data: [], error: null }, { data: { level: "church" }, error: null }];
+    expect(await store.confirmPartner({ id: id(5) })).toBe("already");
+    answers = [{ data: [], error: null }, { data: null, error: null }];
+    expect(await store.confirmPartner({ id: id(5) })).toBe("missing");
+  });
+
+  it("says unavailable when the database refuses or is not set up", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answer = { data: null, error: { code: "42703", message: "column confirm_token_hash does not exist" } };
+    expect(await store.confirmPartner({ id: id(5) })).toBe("unavailable");
+    dbConfigured = false;
+    expect(await store.confirmPartner({ id: id(5) })).toBe("unavailable");
     dbConfigured = true;
   });
 });
@@ -175,6 +236,15 @@ describe("createPartner", () => {
     expect(result).toEqual({ ok: true, id: id(7), code: row.code });
     // Ray's own entries leave status to the database's default (confirmed).
     expect(row).not.toHaveProperty("status");
+  });
+
+  it("saves a pending sign up's confirm token hash and expiry, but never on Ray's own entries", async () => {
+    answer = { data: { id: id(7) }, error: null };
+    const confirm = { tokenHash: "h".repeat(64), expiresAt: "2027-01-17T00:00:00.000Z" };
+    await store.createPartner({ ...input, status: "pending", confirm });
+    expect(args("insert")[0][0]).toMatchObject({ status: "pending", confirm_token_hash: "h".repeat(64), confirm_expires_at: confirm.expiresAt });
+    await store.createPartner({ ...input, confirm });
+    expect(args("insert")[1][0]).not.toHaveProperty("confirm_token_hash");
   });
 
   it("never calls a missing status column (migration not run) a duplicate", async () => {

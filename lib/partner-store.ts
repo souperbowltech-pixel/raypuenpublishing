@@ -134,12 +134,17 @@ export async function partnerLevel(id: string): Promise<PartnerLevel | "missing"
   return isPartnerLevel(level) ? level : "missing";
 }
 
-/** The owner of a sign up link: enough to say what registers through it, never its contact. */
+/**
+ * The owner of a sign up link: enough to say what registers through it, and
+ * where to ask for the confirm. The contact stays on the server: no page or
+ * answer ever shows it.
+ */
 export interface LinkOwner {
   id: string;
   name: string;
   level: PartnerLevel;
   status: PartnerStatus;
+  contactEmail: string | null;
 }
 
 /** The body whose code this is. "missing" when no body has it; null when the database cannot be read. */
@@ -147,15 +152,95 @@ export async function partnerByCode(code: string): Promise<LinkOwner | "missing"
   if (!supabase) return null;
   // Asking for status also means that, before migration 20261216, the page says
   // "unavailable" instead of offering a form whose every sign up would fail.
-  const { data, error } = await supabase.from("partners").select("id, name, level, status").eq("code", code).maybeSingle();
+  const { data, error } = await supabase
+    .from("partners")
+    // confirmed_at is asked for only so that, before migration 20261218, the page
+    // says "unavailable" instead of a form whose every sign up would fail.
+    .select("id, name, level, status, contact_email, confirmed_at")
+    .eq("code", code)
+    .maybeSingle();
   if (error) {
     console.error("[partners] code lookup failed", error.code, error.message);
     return null;
   }
-  const row = data as { id: string; name: string; level: string; status: string } | null;
+  const row = data as { id: string; name: string; level: string; status: string; contact_email: string | null } | null;
   if (!row) return "missing";
   if (!isPartnerLevel(row.level)) return null;
-  return { id: row.id, name: row.name, level: row.level, status: row.status === "pending" ? "pending" : "confirmed" };
+  return {
+    id: row.id,
+    name: row.name,
+    level: row.level,
+    status: row.status === "pending" ? "pending" : "confirmed",
+    contactEmail: row.contact_email,
+  };
+}
+
+/** A pending sign up as its confirm page shows it. */
+export interface PendingSignup {
+  name: string;
+  level: PartnerLevel;
+  parentName: string | null;
+}
+
+/**
+ * The pending body a confirm token belongs to. "missing" when the token is
+ * unknown, already used or expired; null when the database cannot be read.
+ */
+export async function pendingByToken(tokenHash: string): Promise<PendingSignup | "missing" | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("partners")
+    .select("name, level, parent_id")
+    .eq("confirm_token_hash", tokenHash)
+    .eq("status", "pending")
+    .gt("confirm_expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) {
+    console.error("[partners] confirm lookup failed", error.code, error.message);
+    return null;
+  }
+  const row = data as { name: string; level: string; parent_id: string | null } | null;
+  if (!row) return "missing";
+  if (!isPartnerLevel(row.level)) return null;
+  if (!row.parent_id) return { name: row.name, level: row.level, parentName: null };
+
+  const parent = await supabase.from("partners").select("name").eq("id", row.parent_id).maybeSingle();
+  if (parent.error) {
+    console.error("[partners] confirm lookup failed", parent.error.code, parent.error.message);
+    return null;
+  }
+  return { name: row.name, level: row.level, parentName: (parent.data as { name?: string } | null)?.name ?? null };
+}
+
+/** "already" only for Ray's button: a used token is cleared, so it reads as missing. */
+export type ConfirmResult = "confirmed" | "already" | "missing" | "unavailable";
+
+/**
+ * Confirms a pending body by its confirm token (the email) or its id (Ray).
+ * One conditional update, so two clicks at once confirm it once, and the token
+ * is cleared in the same write.
+ */
+export async function confirmPartner(by: { tokenHash: string } | { id: string }): Promise<ConfirmResult> {
+  if (!supabase) return "unavailable";
+  const now = new Date().toISOString();
+  let query = supabase
+    .from("partners")
+    .update({ status: "confirmed", confirmed_at: now, confirm_token_hash: null, confirm_expires_at: null })
+    .eq("status", "pending");
+  query = "tokenHash" in by
+    ? query.eq("confirm_token_hash", by.tokenHash).gt("confirm_expires_at", now)
+    : query.eq("id", by.id);
+  const { data, error } = await query.select("id");
+  if (error) {
+    console.error("[partners] confirm failed", error.code, error.message);
+    return "unavailable";
+  }
+  if (Array.isArray(data) && data.length > 0) return "confirmed";
+  if ("tokenHash" in by) return "missing";
+
+  const level = await partnerLevel(by.id);
+  if (level === null) return "unavailable";
+  return level === "missing" ? "missing" : "already";
 }
 
 export type WriteFailure = "duplicate" | "parent-level" | "parent-missing" | "has-children" | "not-found" | "unavailable" | "error";
@@ -181,6 +266,8 @@ export interface NewPartner extends PartnerFields {
   parentId: string | null;
   /** Ray's entries are confirmed (the default); a sign up through a link is pending. */
   status?: PartnerStatus;
+  /** A pending sign up's confirm link: the token's hash and when it stops working. */
+  confirm?: { tokenHash: string; expiresAt: string };
 }
 
 /** Adds one body. A clash on the random code (about one in 850 billion) is tried once more with a new one. */
@@ -198,7 +285,13 @@ export async function createPartner(input: NewPartner): Promise<WriteResult<{ id
       code,
     };
     // Left out for Ray's own entries, so adding by hand keeps working before migration 20261216.
-    if (input.status === "pending") row.status = "pending";
+    if (input.status === "pending") {
+      row.status = "pending";
+      if (input.confirm) {
+        row.confirm_token_hash = input.confirm.tokenHash;
+        row.confirm_expires_at = input.confirm.expiresAt;
+      }
+    }
     const { data, error } = await supabase.from("partners").insert(row).select("id").single();
     if (!error && data) return { ok: true, id: (data as { id: string }).id, code };
     if (error && isCodeClash(error) && attempt === 0) continue;
