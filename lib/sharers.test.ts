@@ -38,6 +38,7 @@ describe("sharer links and emails", () => {
     expect(text).toContain("counted for you and for Grace Church.");
     expect(text.match(/\/api\/handbill\/s\/ABCDEFGH/g)).toHaveLength(4);
     expect(sharerEmailText({ name: "Ana", code: "ABCDEFGH", churchName: null })).toContain("counted for you.");
+    expect(text).toMatch(/\/join\/s\/ABCDEFGH$/m);
   });
 
   it("tells Ray who registered without copying their address", () => {

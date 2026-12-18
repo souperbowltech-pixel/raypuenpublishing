@@ -1,6 +1,6 @@
 import { getRates, insertCredits, sharerSalesBefore } from "@/lib/credit-store";
 import { parseJoinCode } from "@/lib/partner-signup";
-import { partnerByCode, partnerLine } from "@/lib/partner-store";
+import { partnerByCode, partnerLine, standInFor } from "@/lib/partner-store";
 import { computeCredits } from "@/lib/sale-credits";
 import { sharerByCode } from "@/lib/sharer-store";
 
@@ -56,11 +56,19 @@ export async function creditSale(session: PaidSession): Promise<CreditOutcome> {
 
     const line = churchId ? await partnerLine(churchId) : [];
     if (line === null) return "failed";
+    // A confirmed church with no Conference above it: the sharer who brought it in stands in.
+    const own = line[line.length - 1];
+    const needsStandIn = churchId !== null && own?.level === "church" && own.status === "confirmed" && !line.some((p) => p.level === "conference");
+    const standIn = needsStandIn ? await standInFor(churchId) : "none";
+    if (standIn === null) return "failed";
+    // One sale pays one sharer once: a sharer already paid a commission on it
+    // (the family used their own link) does not also stand in (Ray, 18 Dec).
+    const standInSharerId = standIn !== "none" && standIn.email !== buyer && standIn.sharerId !== found?.id ? standIn.sharerId : null;
     const before = found ? await sharerSalesBefore(found.id, session.id) : 0;
     if (before === null) return "failed";
 
     const credits = computeCredits({
-      line, country, copies, rates, sharerId: found?.id ?? null, sharerSaleNumber: found ? before + 1 : null,
+      line, country, copies, rates, sharerId: found?.id ?? null, sharerSaleNumber: found ? before + 1 : null, standInSharerId,
     });
     if (credits.length === 0) return "nobody";
     return (await insertCredits(session.id, country, credits)) ? "credited" : "failed";

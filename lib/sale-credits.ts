@@ -9,6 +9,10 @@ import type { Partner } from "@/lib/partner-levels";
  *   to one of its countries, otherwise the GC. A level that is missing or
  *   pending earns nothing; its share stays with the company.
  * - The sharer: every sale is numbered; it is paid from the third sale on.
+ * - A sharer who brought in a church with no Conference above it stands in
+ *   for that Conference on the church's sales, at the Conference rate
+ *   (Huzaifah, 18 Dec: Conference only; the Union and top shares stay with
+ *   the company). The caller never names the same sharer for both.
  * - Amounts are per copy at the rate in force now. An empty rate records the
  *   credit without an amount.
  */
@@ -16,12 +20,14 @@ import type { Partner } from "@/lib/partner-levels";
 export const CREDIT_ROLES = ["church", "conference", "union", "top", "sharer"] as const;
 export type CreditRole = typeof CREDIT_ROLES[number];
 export type Rates = Record<CreditRole, number | null>;
+/** What a credit can be: a rate's role, or a sharer standing in for a Conference (paid at its rate). */
+export type CreditKind = CreditRole | "stand_in";
 
 /** Ray, 18 Dec: two qualifying sales, commission from the third. */
 export const SHARER_PAID_FROM_SALE = 3;
 
 export interface Credit {
-  role: CreditRole;
+  role: CreditKind;
   partnerId: string | null;
   sharerId: string | null;
   copies: number;
@@ -40,6 +46,8 @@ export function computeCredits(input: {
   sharerId: string | null;
   /** This sale's number among the sharer's sales, counting this one. */
   sharerSaleNumber: number | null;
+  /** The confirmed sharer who brought the church in, when it has no Conference above it. */
+  standInSharerId?: string | null;
 }): Credit[] {
   const credits: Credit[] = [];
   const at = (rate: number | null) => (rate === null ? null : rate * input.copies);
@@ -55,6 +63,14 @@ export function computeCredits(input: {
     };
     body("church", church);
     body("conference", confirmed("conference"));
+    // Only a church with no Conference in its line at all: a pending Conference
+    // is still its Conference, and its share stays with the company.
+    if (input.standInSharerId && !input.line.some((p) => p.level === "conference")) {
+      credits.push({
+        role: "stand_in", partnerId: null, sharerId: input.standInSharerId, copies: input.copies,
+        centsPerCopy: input.rates.conference, amountCents: at(input.rates.conference), saleNumber: null,
+      });
+    }
     body("union", confirmed("union"));
     // The Division's own countries are its share whether or not it is confirmed:
     // a pending Division's share stays with the company and never moves to the GC.

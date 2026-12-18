@@ -73,4 +73,6 @@ export interface Partner {
   /** The public handle in the body's sign up link (/join/<code>). Empty only before migration 20261216. */
   code: string;
   status: PartnerStatus;
+  /** The sharer who signed this church up through their own link, if any (migration 20261223). */
+  broughtInByName?: string | null;
 }

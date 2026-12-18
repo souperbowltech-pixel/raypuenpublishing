@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/Spinner";
 import type { CreditRow } from "@/lib/credit-store";
-import { CREDIT_ROLES, type CreditRole, type Rates } from "@/lib/sale-credits";
+import { CREDIT_ROLES, type CreditKind, type CreditRole, type Rates } from "@/lib/sale-credits";
 
 const ROLE_LABEL: Record<CreditRole, string> = {
   church: "Church or school",
@@ -12,6 +12,12 @@ const ROLE_LABEL: Record<CreditRole, string> = {
   union: "Union",
   top: "Top share (Division in its countries, otherwise the GC)",
   sharer: "Sharer (paid from the third sale)",
+};
+
+/** How a credited sale reads in the list. */
+const CREDIT_LABEL: Record<CreditKind, string> = {
+  church: "Church or school", conference: "Conference", union: "Union", top: "Top share", sharer: "Sharer",
+  stand_in: "Sharer, standing in for a Conference",
 };
 
 const money = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
@@ -98,7 +104,7 @@ export function SharesPanel({ rates, credits }: { rates: Rates | null; credits: 
           {credits.map((c) => (
             <li key={c.id} className="rounded-xl bg-paper-deep p-3">
               <span className="font-bold text-ink">{c.who ?? "Removed"}</span>
-              {`, ${ROLE_LABEL[c.role].split(" (")[0]}, ${c.copies} ${c.copies === 1 ? "book" : "books"}`}
+              {`, ${CREDIT_LABEL[c.role]}, ${c.copies} ${c.copies === 1 ? "book" : "books"}`}
               {c.saleNumber !== null ? `, sale ${c.saleNumber}` : ""}
               {`, ${c.amountCents === null ? "no amount" : `$${money(c.amountCents)}`}, ${c.createdAt.slice(0, 10)}`}
             </li>

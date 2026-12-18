@@ -28,6 +28,7 @@ export function SharerList({ rows, olderHref, newestHref }: { rows: SharerRow[] 
               <p className="mt-1 text-ink-soft">
                 {row.churchName ? `Came through ${row.churchName}. ` : ""}
                 {row.families === 1 ? "1 family sent" : `${row.families} families sent`}
+                {row.churches > 0 ? `, ${row.churches === 1 ? "1 church" : `${row.churches} churches`} brought in` : ""}
                 {`, registered ${row.createdAt.slice(0, 10)}`}
               </p>
             </li>

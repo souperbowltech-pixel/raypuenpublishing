@@ -95,6 +95,12 @@ describe("emails", () => {
     expect(text).toContain("Please confirm it on that page");
   });
 
+  it("names the sharer who brought a church in, since there is no body above it", () => {
+    const text = signupEmailText({ name: "Grace Church", level: "church", ownerName: "Ana", link: "x", broughtInBy: "Ana" });
+    expect(text).toContain("Grace Church is now registered as a Church or school in the Puen Publishing church network, brought in by Ana.");
+    expect(text).not.toContain("under Ana");
+  });
+
   it("tells Ray when the body above was asked to confirm", () => {
     const text = signupNoticeText({ name: "Grace Church", level: "church", ownerName: "Southern California Conference", contactName: "Pastor John", ownerAsked: true });
     expect(text).toContain("Southern California Conference was emailed to confirm it");

@@ -110,17 +110,18 @@ describe("sharerByCode", () => {
 
 describe("listSharers", () => {
   it("reads a page of confirmed sharers with the church and the family count, and a cursor when there is more", async () => {
-    const many = Array.from({ length: 51 }, (_, i) => ({ ...row({ confirmed_at: "x" }), id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, families: [{ count: 2 }] }));
+    const many = Array.from({ length: 51 }, (_, i) => ({ ...row({ confirmed_at: "x" }), id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, families: [{ count: 2 }], churches: [{ count: 1 }] }));
     answers = [{ data: many, error: null }];
     const page = await store.listSharers();
     expect(page?.rows).toHaveLength(50);
-    expect(page?.rows[0]).toMatchObject({ churchName: "Grace Church", families: 2 });
+    expect(page?.rows[0]).toMatchObject({ churchName: "Grace Church", families: 2, churches: 1 });
+    expect(String(args("select")[0][0])).toContain("churches:partners!partners_brought_in_by_fkey(count)");
     expect(page?.next).toBe(`${row().created_at}|${many[49].id}`);
   });
 
   it("counts no families as 0, starts after a valid cursor only, and is null on failure", async () => {
     answers = [{ data: [{ ...row({ confirmed_at: "x", church: null }), families: null }], error: null }, { data: [], error: null }];
-    expect((await store.listSharers(`${row().created_at}|${row().id}`))?.rows[0]).toMatchObject({ families: 0, churchName: null });
+    expect((await store.listSharers(`${row().created_at}|${row().id}`))?.rows[0]).toMatchObject({ families: 0, churches: 0, churchName: null });
     expect(args("or")).toHaveLength(1);
     await store.listSharers("nonsense");
     expect(args("or")).toHaveLength(1);

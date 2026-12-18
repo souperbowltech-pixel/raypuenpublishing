@@ -134,6 +134,8 @@ export async function sharerByCode(code: string): Promise<Sharer | "missing" | n
 
 export interface SharerRow extends Sharer {
   families: number;
+  /** Churches signed up through their church link (N9). */
+  churches: number;
 }
 
 /** One admin page of confirmed sharers, newest first, with their church and how many families they sent. */
@@ -141,7 +143,7 @@ export async function listSharers(cursor?: string): Promise<{ rows: SharerRow[];
   if (!supabase) return null;
   let query = supabase
     .from("sharers")
-    .select(`${COLUMNS}, families:campaign_votes!campaign_votes_sharer_id_fkey(count)`)
+    .select(`${COLUMNS}, families:campaign_votes!campaign_votes_sharer_id_fkey(count), churches:partners!partners_brought_in_by_fkey(count)`)
     .not("confirmed_at", "is", null)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -153,11 +155,11 @@ export async function listSharers(cursor?: string): Promise<{ rows: SharerRow[];
     console.error("[sharers] list failed", error.code, error.message);
     return null;
   }
-  const raw = (data ?? []) as unknown as (DbSharer & { families: { count: number }[] | null })[];
+  const raw = (data ?? []) as unknown as (DbSharer & { families: { count: number }[] | null; churches: { count: number }[] | null })[];
   const page = raw.slice(0, SHARERS_PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    rows: page.map((r) => ({ ...toSharer(r), families: r.families?.[0]?.count ?? 0 })),
+    rows: page.map((r) => ({ ...toSharer(r), families: r.families?.[0]?.count ?? 0, churches: r.churches?.[0]?.count ?? 0 })),
     next: raw.length > SHARERS_PAGE_SIZE && last ? pageCursor({ createdAt: last.created_at, id: last.id }) : null,
   };
 }

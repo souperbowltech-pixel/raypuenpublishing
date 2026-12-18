@@ -89,6 +89,11 @@ describe("the church network on /admin/partners", () => {
   });
 
 
+  it("says which sharer brought a church in", () => {
+    mount({ parent: null, rows: [partner({ id: id(6), name: "Grace Church", level: "church", parentId: null, countries: [], code: "CHURCH22", broughtInByName: "Ana" })] });
+    expect(container.textContent).toContain("Brought in by Ana");
+  });
+
   it("gives a church its family link to copy and its four handbills, and no other level", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });

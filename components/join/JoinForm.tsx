@@ -25,7 +25,7 @@ type Done = { name: string; link: string; handbill: string | null };
  * The sign up form on /join/<code>. It posts to /api/join, which places the
  * new body under the link's owner and answers with the new body's own link.
  */
-export function JoinForm({ code, level }: { code: string; level: PartnerLevel }) {
+export function JoinForm({ code, level, endpoint = "/api/join" }: { code: string; level: PartnerLevel; endpoint?: string }) {
   const [fields, setFields] = useState<Record<Field, string>>({ name: "", countries: "", contactName: "", contactEmail: "" });
   // The honeypot: hidden from people, filled in by bots.
   const [website, setWebsite] = useState("");
@@ -62,7 +62,7 @@ export function JoinForm({ code, level }: { code: string; level: PartnerLevel })
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/join", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...fields, code, website }),

@@ -7,7 +7,7 @@ import { timeoutSignal } from "@/lib/timeout-signal";
 /** One conditional write and two emails side by side; past this it may still have gone through. */
 const SUBMIT_TIMEOUT_MS = 30_000;
 
-type Done = { name: string; link: string; handbills: { label: string; href: string }[] };
+type Done = { name: string; link: string; churchLink: string | null; handbills: { label: string; href: string }[] };
 
 /**
  * The button on /share/confirm/<token>. It posts the token to /api/share/confirm
@@ -41,7 +41,7 @@ export function ShareConfirm({ token }: { token: string }) {
       });
       const data = (await res.json().catch(() => ({}))) as Partial<Done> & { error?: unknown };
       if (res.ok && typeof data.link === "string" && typeof data.name === "string" && Array.isArray(data.handbills)) {
-        setDone({ name: data.name, link: data.link, handbills: data.handbills });
+        setDone({ name: data.name, link: data.link, churchLink: typeof data.churchLink === "string" ? data.churchLink : null, handbills: data.handbills });
         return;
       }
       if (res.status === 404) setSpent(true);
@@ -83,7 +83,13 @@ export function ShareConfirm({ token }: { token: string }) {
             <li key={h.href}><a href={h.href} className="inline-flex min-h-11 items-center font-semibold text-ink underline">{h.label}</a></li>
           ))}
         </ul>
-        <p className="mt-4 text-sm text-ink-soft">We also emailed you this link, so you can find it again.</p>
+        {done.churchLink && (
+          <>
+            <p className="mt-4 text-ink-soft">If a church wants to join through you, send it this link. It is registered as brought in by you:</p>
+            <p className="mt-2 break-all rounded-xl bg-ink/5 p-4 font-mono text-sm text-ink">{done.churchLink}</p>
+          </>
+        )}
+        <p className="mt-4 text-sm text-ink-soft">We also emailed you {done.churchLink ? "these links" : "this link"}, so you can find {done.churchLink ? "them" : "it"} again.</p>
       </div>
     );
   }

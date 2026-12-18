@@ -4,6 +4,15 @@ _This file is maintained by the quality-kit rules in `CLAUDE.md` (section 9). Fo
 prioritized task list (P0-P3) and acceptance tests, see the live tracker linked from
 `NEXT_SESSION_HANDOFF.md` in the parent folder — update that tracker too, not just this file._
 
+## Church network N9: sharers bring in churches and stand in for the Conference (2026-12-18)
+
+- Part 9 (promoter work). A confirmed sharer has a church link `/join/s/<code>` (on their email and confirm screen). A church signing up through it sits with no Conference above it, pending until Ray confirms (the sharer cannot), and records `brought_in_by`. Limits shared with `/join` (`lib/join-limits.ts`) plus 5 a day per sharer link. Ray's notice names the sharer's link, flags a church name already in the network and a contact email that is the sharer's own.
+- On sales of a confirmed church with no Conference in its line, the confirmed sharer who brought it in gets a `stand_in` credit at the Conference rate (Huzaifah, 18 Dec: Conference only; Union and top stay with the company). Not for the bringer's own purchase, and not when the same sharer already earns the sharer commission on that sale (one sale pays one sharer once). Statements show stand-in as its own row per sharer, so books are never counted twice.
+- Admin: "Brought in by" on church rows; churches brought in per sharer.
+- Migration `supabase/migrations/20261223_brought_in_by.sql` (after 20261222) and `supabase/checks/20261223_brought_in_by_checks.sql` ("brought in by checks: all passed"). Before the migration, crediting treats a missing column as "nobody brought it in" rather than failing; the admin sharer list needs the migration.
+- Checks: tsc clean, lint no new problems, full vitest 161 files and 1883 tests passed, build ok. qa-reviewer fixes in (statement double count, double pay on one sale, missing-column resilience, duplicate and own-church flags for Ray, exact-name check, tighter constraint search, SQL checks for grants and constraints).
+- **Known limits:** parentless churches have no unique name (Ray is told instead); no lifetime cap on pending churches per sharer; a sharer's typed name shows on their public church link page; refunds (as N6).
+
 ## Church network N7: monthly statement with CSV (2026-12-18)
 
 - Part 7. `/admin/statements?month=YYYY-MM` (new "Statements" in the admin nav): what each church body and sharer earned in a Los Angeles calendar month, highest first, with orders, books, amount owed and books with no amount yet; a total; previous and next month. The running month is marked "so far". CSV at `/api/admin/statements?month=` (admins only, no-store, formulas defused) with a total row and the notes.

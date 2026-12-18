@@ -8,17 +8,12 @@ import { isLikelyBot } from "@/lib/school-requests";
 import { emailConfigured, redactEmail, sendEmail } from "@/lib/email";
 import { approvalRecipient } from "@/lib/notifications";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import {
+  DAY_MS, NOT_A_LINK, SIGNUPS_PER_ADDRESS_PER_DAY, SIGNUPS_PER_DAY, SIGNUPS_PER_HOUR, UNAVAILABLE,
+} from "@/lib/join-limits";
 
 export const dynamic = "force-dynamic";
 
-const DAY_MS = 24 * 60 * 60_000;
-
-/**
- * Sign up attempts per connection per hour. A Conference office may register
- * several churches from one desk, so this leaves room. Every attempt that
- * passes the field checks counts, including one refused as a duplicate.
- */
-const SIGNUPS_PER_HOUR = 10;
 /**
  * Attempts per link per day. A confirmed body's link may carry its whole list
  * (a Conference has tens of churches). A pending body's link works at once but
@@ -27,19 +22,13 @@ const SIGNUPS_PER_HOUR = 10;
  */
 const SIGNUPS_PER_CONFIRMED_LINK_PER_DAY = 50;
 const SIGNUPS_PER_PENDING_LINK_PER_DAY = 5;
-/** Emails to one address per day, so the form cannot be used to flood someone's inbox. */
-const SIGNUPS_PER_ADDRESS_PER_DAY = 3;
-/** All sign ups across the site per day: a ceiling for Ray's inbox and the email plan, whatever else is got around. */
-const SIGNUPS_PER_DAY = 200;
 /**
  * Confirm requests to one address per day. Several bodies may share an office
  * address, and each email carries a name a visitor typed; past this, Ray confirms.
  */
 const CONFIRM_REQUESTS_PER_ADDRESS_PER_DAY = 10;
 
-const NOT_A_LINK = "This sign up link is not valid. Please check it with the person who sent it to you.";
 const FOR_FAMILIES = "This is a church's own link. It is for families, and nothing can register under it here.";
-const UNAVAILABLE = "We could not complete your sign up right now. Please try again in a few minutes.";
 
 function tooMany(retryAfter: number) {
   return NextResponse.json(

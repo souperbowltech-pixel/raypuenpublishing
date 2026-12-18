@@ -44,6 +44,8 @@ describe("the statement as Ray reads it", () => {
     expect(kindLabel("conference")).toBe("Conference");
     expect(kindLabel("sharer")).toBe("Sharer");
     expect(kindLabel("removed")).toBe("Removed body");
+    expect(kindLabel("stand_in")).toBe("Sharer, standing in for a Conference");
+    expect(displayName(row({ name: null, kind: "stand_in" }))).toBe("Removed sharer");
     expect(displayName(row({ name: null, kind: "sharer" }))).toBe("Removed sharer");
     expect(displayName(row({ name: null, kind: "removed" }))).toBe("Removed body");
     expect(usd(750)).toBe("7.50");

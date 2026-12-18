@@ -56,6 +56,11 @@ export function sharerHandbills(code: string): [string, string][] {
   ];
 }
 
+/** A sharer's link for churches: a church signs up through it, brought in by them (N9). */
+export function sharerChurchUrl(code: string): string {
+  return `${getSiteOrigin()}/join/s/${code}`;
+}
+
 export function shareConfirmUrl(token: string): string {
   return `${getSiteOrigin()}/share/confirm/${token}`;
 }
@@ -88,6 +93,9 @@ export function sharerEmailText(input: { name: string; code: string; churchName:
     "",
     "Your print-ready handbill, with this link as its QR code:",
     ...sharerHandbills(input.code).map(([label, href]) => `${label}: ${href}`),
+    "",
+    "If a church wants to join through you, send it this link. It is registered as brought in by you:",
+    sharerChurchUrl(input.code),
     "",
     "If you did not ask for this, you can ignore this email.",
   ].join("\n");

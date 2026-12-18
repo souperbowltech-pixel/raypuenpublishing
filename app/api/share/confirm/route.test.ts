@@ -42,6 +42,7 @@ describe("POST /api/share/confirm", () => {
     expect(confirm).toHaveBeenCalledWith(hashConfirmToken(TOKEN));
     expect(data.link).toMatch(/\/s\/SHARE234$/);
     expect(data.handbills).toHaveLength(4);
+    expect(data.churchLink).toMatch(/\/join\/s\/SHARE234$/);
     expect(data).not.toHaveProperty("email");
   });
 

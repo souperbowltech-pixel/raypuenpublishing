@@ -57,10 +57,16 @@ export function validateSignup(body: Record<string, unknown>, level: PartnerLeve
  * The email that carries a new body's own link. Plain text, read on any mail app.
  * A church's link is its family link, and `handbill` is where its print-ready handbill is.
  */
-export function signupEmailText(input: { name: string; level: PartnerLevel; ownerName: string; link: string; handbill?: string }): string {
+export function signupEmailText(input: {
+  name: string; level: PartnerLevel; ownerName: string; link: string; handbill?: string;
+  /** Signed up through a sharer's link: no body above it, so it names the sharer instead. */
+  broughtInBy?: string;
+}): string {
   const next = CHILD_LEVEL[input.level];
   return [
-    `${input.name} is now registered as a ${LEVEL_LABEL[input.level]} under ${input.ownerName} in the Puen Publishing church network.`,
+    input.broughtInBy
+      ? `${input.name} is now registered as a ${LEVEL_LABEL[input.level]} in the Puen Publishing church network, brought in by ${input.broughtInBy}.`
+      : `${input.name} is now registered as a ${LEVEL_LABEL[input.level]} under ${input.ownerName} in the Puen Publishing church network.`,
     "",
     next ? "Your own link:" : "Your church's own link for families:",
     input.link,
