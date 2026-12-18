@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { makeReceipt } from "@/lib/campaign-token";
-const save = vi.fn(); const setChurch = vi.fn(); const byCode = vi.fn(); const ready = vi.fn(); const getVote = vi.fn(); const kit = vi.fn(); const reserve = vi.fn(); const deliver = vi.fn();
+const save = vi.fn(); const setChurch = vi.fn(); const setSharer = vi.fn(); const byCode = vi.fn(); const sharerCode = vi.fn(); const ready = vi.fn(); const getVote = vi.fn(); const kit = vi.fn(); const reserve = vi.fn(); const deliver = vi.fn();
 let rateAllowed = true; let testMode = true; let emailOn = true;
 vi.mock("@/lib/campaign-store", () => ({ saveVote: (...a: unknown[]) => save(...a), campaignReady: () => ready(),
   getCampaignVote: (...a: unknown[]) => getVote(...a), campaignKitUrl: () => kit(), reserveCopy: (...a: unknown[]) => reserve(...a),
-  setVoteChurch: (...a: unknown[]) => setChurch(...a) }));
+  setVoteChurch: (...a: unknown[]) => setChurch(...a), setVoteSharer: (...a: unknown[]) => setSharer(...a) }));
+vi.mock("@/lib/sharer-store", () => ({ sharerByCode: (...a: unknown[]) => sharerCode(...a) }));
 vi.mock("@/lib/partner-store", () => ({ partnerByCode: (...a: unknown[]) => byCode(...a) }));
 vi.mock("@/lib/campaign-delivery", async (actual) => ({ ...(await actual<typeof import("@/lib/campaign-delivery")>()), deliverCampaignMessages: (...a: unknown[]) => deliver(...a) }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: async () => ({ ok: rateAllowed, retryAfter: 30 }), clientIp: () => "test-ip" }));
@@ -32,6 +33,8 @@ beforeEach(() => {
   kit.mockReset().mockResolvedValue("https://storage.example/kit"); reserve.mockReset().mockResolvedValue({ status: "saved", quantity: 2 });
   deliver.mockReset().mockResolvedValue({ ok: true, accepted: 1, pending: 0 });
   setChurch.mockReset().mockResolvedValue(true);
+  setSharer.mockReset().mockResolvedValue(true);
+  sharerCode.mockReset().mockResolvedValue({ id: "s1", code: "SHARE234", name: "Ana", email: "ana@example.com", churchId: "c9", churchName: "Hope Church", confirmed: true, createdAt: "x" });
   byCode.mockReset().mockResolvedValue({ id: "c1", name: "Grace Church", level: "church", status: "confirmed", contactEmail: null });
 });
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -63,6 +66,33 @@ describe("public campaign routes", () => {
     byCode.mockRejectedValueOnce(new Error("down"));
     response = await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" }));
     expect(response.status).toBe(200); expect(deliver).toHaveBeenCalledWith(id); expect(setChurch).not.toHaveBeenCalled();
+  });
+  it("credits the sharer, and the sharer's church when the family brought none of its own", async () => {
+    await voteRoute.POST(request(input, { cookie: "puen_sharer=SHARE234" }));
+    expect(sharerCode).toHaveBeenCalledWith("SHARE234"); expect(setSharer).toHaveBeenCalledWith(id, "s1"); expect(setChurch).toHaveBeenCalledWith(id, "c9");
+  });
+  it("keeps the family's own church over the sharer's, and credits both", async () => {
+    await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH; puen_sharer=SHARE234" }));
+    expect(setSharer).toHaveBeenCalledWith(id, "s1"); expect(setChurch).toHaveBeenCalledTimes(1); expect(setChurch).toHaveBeenCalledWith(id, "c1");
+  });
+  it("credits nothing for a sharer that is gone, and a sharer with no church credits no church", async () => {
+    sharerCode.mockResolvedValueOnce("missing"); await voteRoute.POST(request(input, { cookie: "puen_sharer=SHARE234" }));
+    expect(setSharer).not.toHaveBeenCalled(); expect(setChurch).not.toHaveBeenCalled();
+    sharerCode.mockResolvedValueOnce({ id: "s2", code: "SHARE235", name: "Bo", email: "bo@example.com", churchId: null, churchName: null, confirmed: true, createdAt: "x" });
+    await voteRoute.POST(request(input, { cookie: "puen_sharer=SHARE235" }));
+    expect(setSharer).toHaveBeenCalledWith(id, "s2"); expect(setChurch).not.toHaveBeenCalled();
+  });
+  it("never gives the sharer's church to a family whose own church link cannot be read right now", async () => {
+    for (const answer of [null, "missing"]) {
+      setChurch.mockClear(); byCode.mockResolvedValueOnce(answer);
+      await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH; puen_sharer=SHARE234" }));
+      expect(setSharer).toHaveBeenCalledWith(id, "s1"); expect(setChurch).not.toHaveBeenCalled();
+    }
+  });
+  it("keeps the request when the sharer lookup throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); sharerCode.mockRejectedValueOnce(new Error("down"));
+    const response = await voteRoute.POST(request(input, { cookie: "puen_sharer=SHARE234" }));
+    expect(response.status).toBe(200); expect(deliver).toHaveBeenCalledWith(id);
   });
   it("never looks up a church for a duplicate or conflicting request", async () => {
     for (const status of ["duplicate", "conflict"]) { save.mockResolvedValueOnce({ status }); await voteRoute.POST(request(input, { cookie: "puen_church=ABCDEFGH" })); }

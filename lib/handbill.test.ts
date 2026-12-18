@@ -38,7 +38,7 @@ describe("buildHandbill", () => {
         const source = await PDFDocument.load(template(HANDBILL_TEMPLATES[layout][ink]));
         const bytes = await buildHandbill({
           template: template(HANDBILL_TEMPLATES[layout][ink]), layout, ink,
-          link: "https://puenpublishing.com/c/ABCDEFGH", printUrl: "puenpublishing.com/c/ABCDEFGH", churchName: "Grace Church",
+          link: "https://puenpublishing.com/c/ABCDEFGH", printUrl: "puenpublishing.com/c/ABCDEFGH", sharedBy: "Grace Church",
         });
         const out = await PDFDocument.load(bytes);
         expect(out.getPageCount()).toBe(1);
@@ -55,9 +55,9 @@ describe("buildHandbill", () => {
   it("does not fail on a name the standard fonts cannot draw", async () => {
     const bytes = await buildHandbill({
       template: template(HANDBILL_TEMPLATES.single.color), layout: "single", ink: "color",
-      link: "https://puenpublishing.com/c/ABCDEFGH", printUrl: "puenpublishing.com/c/ABCDEFGH", churchName: "الكنيسة",
+      link: "https://puenpublishing.com/c/ABCDEFGH", printUrl: "puenpublishing.com/c/ABCDEFGH", sharedBy: "الكنيسة",
     });
-    expect((await PDFDocument.load(bytes)).getTitle()).toBe("Puen Publishing handbill: church");
+    expect((await PDFDocument.load(bytes)).getTitle()).toBe("Puen Publishing handbill");
   });
 });
 

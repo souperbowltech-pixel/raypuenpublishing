@@ -5,6 +5,7 @@ const nextConfig = {
     // The handbill route reads Ray's approved handbills from disk at request time.
     outputFileTracingIncludes: {
       "/api/handbill/[code]": ["./assets/handbills/**"],
+      "/api/handbill/s/[code]": ["./assets/handbills/**"],
     },
   },
 };

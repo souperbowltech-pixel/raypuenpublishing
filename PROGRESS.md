@@ -4,6 +4,16 @@ _This file is maintained by the quality-kit rules in `CLAUDE.md` (section 9). Fo
 prioritized task list (P0-P3) and acceptance tests, see the live tracker linked from
 `NEXT_SESSION_HANDOFF.md` in the parent folder — update that tracker too, not just this file._
 
+## Church network N5: anyone's own share link and handbill (2026-12-18)
+
+- Part 5 of 8, built on Ray's 17 and 18 Dec model (anyone registers; no order needed), chosen by Huzaifah. `/share`: name and email. A new or still pending address gets a confirm link by email (`/share/confirm/<token>`, one use, 30 days, only its hash stored); a pending address that registers again takes the new name, so a stranger cannot fix someone else's name. Once confirmed, the page shows the sharer's own link `/s/<code>` and four handbills, and the same arrives by email; Ray is told. A confirmed address that registers again gets its link resent. The answer is the same in every case, and no link is ever in the form's answer. Limits: 10 an hour per connection, 3 a day per address, 300 a day site wide.
+- `/s/<code>` works like `/c/<code>` (shared `lib/referral-cookie.ts`, cookie `puen_sharer`, first real sharer wins, confirmed sharers only). The kit request is credited to the sharer; a family with no church link of its own also takes the sharer's church (only while it is still a church). A church link that cannot be read is never replaced by the sharer's church.
+- Sharer handbill `/api/handbill/s/<code>` (shared `lib/handbill-route.ts`). Names: letters only, words may end in a full stop, no digits, no "word.word", at most 12 combining marks.
+- Admin `/admin/partners` (top level): confirmed sharers with email, link, church, families sent.
+- Migration `supabase/migrations/20261220_sharers.sql` and `supabase/checks/20261220_sharers_checks.sql` ("sharers checks: all passed").
+- Checks: tsc clean, lint no new problems, full vitest 151 files and 1792 tests passed, build ok; sample sharer handbill QR decodes to `/s/` (OpenCV); `/share` checked at 375 px. qa-reviewer (two rounds): fixed name hijack (confirm step), names printed on flyers, per-day email key, Ray notices only on confirm, church fallback on outage, timeouts on the sign up's database steps, fuller SQL checks, partner index.
+- **Known limits / tech debt before N6:** a sharer can scan their own link (self referral); unconfirmed rows are kept (no clean up yet); the 300 a day site wide cap can be used up by a determined sender (it alerts in the log); timing differs slightly between new and confirmed addresses; non-ASCII email addresses may be refused by the database's lower() check; paging the sharer list resets the partner list page.
+
 ## Church network N4: each church's family link and handbill (2026-12-18)
 
 - Part 4 of 8. Every church's code is now its family link, `/c/<code>`: it remembers the church in an httpOnly cookie `puen_church` (1 year) and sends the family to `/welcome?ref=church`. The first real church wins; a cookie that no longer names a church is replaced. A bad or unknown code, a busy moment (600 visits a minute per connection) or an outage still lands the family on the kit page, without a church.

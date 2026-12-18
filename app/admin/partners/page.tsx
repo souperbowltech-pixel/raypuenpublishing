@@ -5,6 +5,9 @@ import { campaignAdminSignedIn } from "@/lib/campaign-admin";
 import { listPartners, partnerLine, searchPartners } from "@/lib/partner-store";
 import { isUuid, LEVEL_LABEL, parsePartnerCursor } from "@/lib/partners";
 import { PartnerManager } from "@/components/admin/PartnerManager";
+import { SharerList } from "@/components/admin/SharerList";
+import { listSharers } from "@/lib/sharer-store";
+import { parsePageCursor } from "@/lib/page-cursor";
 import { AdminGate, AdminShell } from "@/components/admin/AdminShell";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +18,7 @@ export const metadata: Metadata = { title: "Church Network | Puen Publishing", r
  * churches with nothing above them), then whatever Ray opens. A search box
  * jumps straight to any body by part of its name.
  */
-export default async function PartnersAdminPage({ searchParams }: { searchParams: { in?: string; after?: string; q?: string } }) {
+export default async function PartnersAdminPage({ searchParams }: { searchParams: { in?: string; after?: string; q?: string; sharers?: string } }) {
   if (!await campaignAdminSignedIn(cookies().get(ADMIN_COOKIE)?.value)) {
     return (
       <AdminGate>
@@ -33,9 +36,12 @@ export default async function PartnersAdminPage({ searchParams }: { searchParams
   const line = inId ? await partnerLine(inId) : [];
   const parent = line && line.length > 0 ? line[line.length - 1] : null;
   const missing = inId !== null && line !== null && line.length === 0;
-  const [page, hits] = await Promise.all([
+  // Sharers are listed at the top of the network only.
+  const sharersAfter = parsePageCursor(searchParams.sharers) ? searchParams.sharers : undefined;
+  const [page, hits, sharers] = await Promise.all([
     line === null ? Promise.resolve(null) : listPartners(parent?.id ?? null, after),
     query ? searchPartners(query) : Promise.resolve(null),
+    inId ? Promise.resolve(undefined) : listSharers(sharersAfter),
   ]);
 
   const here = parent ? `/admin/partners?in=${parent.id}` : "/admin/partners";
@@ -105,6 +111,14 @@ export default async function PartnersAdminPage({ searchParams }: { searchParams
         </p>
       ) : (
         <PartnerManager parent={parent} rows={page?.rows ?? null} olderHref={olderHref} newestHref={after ? here : null} />
+      )}
+
+      {sharers !== undefined && (
+        <SharerList
+          rows={sharers?.rows ?? null}
+          olderHref={sharers?.next ? `/admin/partners?sharers=${encodeURIComponent(sharers.next)}` : null}
+          newestHref={sharersAfter ? "/admin/partners" : null}
+        />
       )}
     </AdminShell>
   );
